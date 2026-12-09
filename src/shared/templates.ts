@@ -1,0 +1,216 @@
+import type { TapeColor } from './types';
+
+/** A box in fractions of the label (0-1), measured on the label as you read it. */
+export interface Box { x: number; y: number; w: number; h: number }
+
+export type ImageName = 'logo' | 'electric' | 'powerlines' | 'level' | 'nutbolt' | 'south';
+type Weight = 600 | 700 | 800 | 900;
+
+export type Element =
+  /** one line, scaled to fill its box; knockout = tape-colored text on a black bar */
+  | { type: 'text'; text: string; weight: Weight; box: Box; letterSpacingEm?: number; knockout?: boolean }
+  /** several centered lines, scaled together to fill the box */
+  | { type: 'lines'; lines: string[]; weight: Weight; box: Box; letterSpacingEm?: number; lineHeight: number }
+  | { type: 'image'; src: ImageName; box: Box }
+  /** solid black bar */
+  | { type: 'bar'; box: Box }
+  /** the four-camera X diagram; numbers run top-left, top-right, bottom-right, bottom-left */
+  | { type: 'cameras'; box: Box; numbers: [number, number, number, number] };
+
+export interface Template {
+  id: string;
+  name: string;
+  group: string;
+  description: string;
+  /** tape width in inches (across the print head) */
+  tapeIn: 2 | 4;
+  /** read with the tape running top to bottom (tall label) */
+  portrait?: boolean;
+  /** label length in inches (along the tape) */
+  lengthIn: number;
+  tape: TapeColor;
+  /** starts reversed: black background, tape-colored lettering */
+  inverted: boolean;
+  /** starts with the border on */
+  border: boolean;
+  /** fields the person fills in; {{key}} in element text is replaced */
+  fields: { key: string; label: string; placeholder: string }[];
+  elements: Element[];
+}
+
+export const CONTACT_LINE = 'PH: (830) 360-9901  |  SALES@CAPROCK-RENTALS.COM | WWW.CAPROCK-RENTALS.COM';
+
+/** tracking on the big number, matched to the Canva artwork */
+const SPACING = 0.045;
+
+/** tracking on the WARNING headline */
+const WARN_SPACING = 0.1;
+
+const unitField = [{ key: 'unit', label: 'Unit number', placeholder: '100355' }];
+
+/**
+ * Built-in templates. These ship inside the app; adding one here and
+ * releasing an update is how the whole team gets a new label.
+ * Positions were measured from the existing Canva artwork.
+ */
+export const TEMPLATES: Template[] = [
+  {
+    id: 'unit-4x12',
+    name: 'Unit number, large',
+    group: 'Unit numbers',
+    description: '4" x 12" · trailers, skids, masts, light towers',
+    tapeIn: 4,
+    lengthIn: 12,
+    tape: 'white',
+    inverted: false,
+    border: true,
+    fields: unitField,
+    elements: [
+      { type: 'text', text: '{{unit}}', weight: 900, box: { x: 0.066, y: 0.097, w: 0.864, h: 0.494 }, letterSpacingEm: SPACING },
+      { type: 'text', text: CONTACT_LINE, weight: 600, box: { x: 0.152, y: 0.699, w: 0.691, h: 0.042 } },
+      { type: 'image', src: 'logo', box: { x: 0.325, y: 0.762, w: 0.336, h: 0.177 } },
+    ],
+  },
+  {
+    id: 'unit-2x6',
+    name: 'Unit number, small',
+    group: 'Unit numbers',
+    description: '2" x 6" · pole cameras, solar battery',
+    tapeIn: 2,
+    lengthIn: 6,
+    tape: 'white',
+    inverted: true,
+    border: false,
+    fields: unitField,
+    elements: [
+      { type: 'text', text: '{{unit}}', weight: 900, box: { x: 0.08, y: 0.097, w: 0.84, h: 0.493 }, letterSpacingEm: SPACING },
+      { type: 'text', text: CONTACT_LINE, weight: 600, box: { x: 0.157, y: 0.646, w: 0.683, h: 0.048 } },
+      { type: 'image', src: 'logo', box: { x: 0.323, y: 0.75, w: 0.342, h: 0.206 } },
+    ],
+  },
+  {
+    id: 'warning-electrical',
+    name: 'Warning: electrical',
+    group: 'Safety',
+    description: '4" x 12" · electricity storage inside',
+    tapeIn: 4,
+    lengthIn: 12,
+    tape: 'yellow',
+    inverted: false,
+    border: false,
+    fields: [],
+    elements: [
+      { type: 'image', src: 'electric', box: { x: 0.044, y: 0.168, w: 0.262, h: 0.681 } },
+      { type: 'bar', box: { x: 0.331, y: 0.168, w: 0.608, h: 0.289 } },
+      { type: 'text', text: 'WARNING', weight: 900, knockout: true, letterSpacingEm: WARN_SPACING, box: { x: 0.3675, y: 0.214, w: 0.535, h: 0.193 } },
+      {
+        type: 'lines', weight: 800, letterSpacingEm: 0.08, lineHeight: 1.33, box: { x: 0.3375, y: 0.525, w: 0.5965, h: 0.322 },
+        lines: [
+          'Electricity storage devices inside. Contact a qualified',
+          'electrician for service or to open electrical cabinet. Electric',
+          'shock will cause death or serious injury. Failure to operate',
+          'this machine without authorized supervision increases the',
+          'risk of injury to yourself or others.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'warning-power-line',
+    name: 'Warning: power line',
+    group: 'Safety',
+    description: '4" x 12" · level surface, overhead wire',
+    tapeIn: 4,
+    lengthIn: 12,
+    tape: 'yellow',
+    inverted: false,
+    border: false,
+    fields: [],
+    elements: [
+      { type: 'image', src: 'powerlines', box: { x: 0.0765, y: 0.166, w: 0.2005, h: 0.64 } },
+      { type: 'bar', box: { x: 0.315, y: 0.153, w: 0.608, h: 0.291 } },
+      { type: 'text', text: 'WARNING', weight: 900, knockout: true, letterSpacingEm: WARN_SPACING, box: { x: 0.3515, y: 0.199, w: 0.535, h: 0.193 } },
+      {
+        type: 'lines', weight: 800, letterSpacingEm: 0.08, lineHeight: 1.3, box: { x: 0.3175, y: 0.487, w: 0.471, h: 0.39 },
+        lines: [
+          'This machine must be placed on a level surface away',
+          'from overhead electric wire. Do not attempt to place or',
+          'relocate while mast is assembled. Mast should only be',
+          'assembled by authorized personnel. Failure to do so',
+          'could cause a falling top device resulting in serious',
+          'injury or death. Contact with overhead electric wire',
+          'will cause serious injury or death.',
+        ],
+      },
+      { type: 'image', src: 'level', box: { x: 0.8445, y: 0.487, w: 0.0685, h: 0.204 } },
+      { type: 'image', src: 'nutbolt', box: { x: 0.809, y: 0.687, w: 0.0595, h: 0.165 } },
+    ],
+  },
+  {
+    id: 'warning-power-line-vertical',
+    name: 'Warning: power line, vertical',
+    group: 'Safety',
+    description: '4" x 12" tall · level surface, overhead wire',
+    tapeIn: 4,
+    lengthIn: 12,
+    portrait: true,
+    tape: 'yellow',
+    inverted: false,
+    border: false,
+    fields: [],
+    elements: [
+      { type: 'bar', box: { x: 0.054, y: 0.021, w: 0.894, h: 0.047 } },
+      { type: 'text', text: 'WARNING', weight: 900, knockout: true, letterSpacingEm: WARN_SPACING, box: { x: 0.117, y: 0.029, w: 0.783, h: 0.031 } },
+      {
+        type: 'lines', weight: 800, letterSpacingEm: 0.08, lineHeight: 1.33, box: { x: 0.072, y: 0.0925, w: 0.87, h: 0.645 },
+        lines: [
+          'This machine must', 'be placed on a level', 'surface away from', 'overhead electric', 'wire. Do not attempt',
+          'to place or relocate', 'while mast is', 'assembled. Mast', 'should only be', 'assembled by', 'authorized',
+          'personnel. Failure to', 'do so could cause a', 'falling top device', 'resulting in serious', 'injury or death.',
+          'Contact with', 'overhead electric', 'wire will cause', 'serious injury or', 'death.',
+        ],
+      },
+      { type: 'image', src: 'powerlines', box: { x: 0.142, y: 0.77, w: 0.33, h: 0.1175 } },
+      { type: 'image', src: 'level', box: { x: 0.693, y: 0.77, w: 0.207, h: 0.0675 } },
+      { type: 'image', src: 'nutbolt', box: { x: 0.604, y: 0.8275, w: 0.178, h: 0.0575 } },
+      { type: 'bar', box: { x: 0.054, y: 0.925, w: 0.894, h: 0.047 } },
+      { type: 'text', text: 'WARNING', weight: 900, knockout: true, letterSpacingEm: WARN_SPACING, box: { x: 0.117, y: 0.933, w: 0.783, h: 0.031 } },
+    ],
+  },
+  {
+    id: 'solar-face-south',
+    name: 'Solar panels must face south',
+    group: 'Information',
+    description: '2" x 8"',
+    tapeIn: 2,
+    lengthIn: 8,
+    tape: 'yellow',
+    inverted: false,
+    border: false,
+    fields: [],
+    elements: [
+      { type: 'image', src: 'south', box: { x: 0.025, y: 0.09, w: 0.1105, h: 0.828 } },
+      { type: 'image', src: 'south', box: { x: 0.864, y: 0.09, w: 0.1105, h: 0.828 } },
+      { type: 'lines', weight: 900, letterSpacingEm: 0.08, lineHeight: 0.95, box: { x: 0.2025, y: 0.18, w: 0.596, h: 0.7 }, lines: ['SOLAR PANELS', 'MUST FACE', 'SOUTH'] },
+    ],
+  },
+  ...([[4, 1, 2, 3], [3, 4, 1, 2], [2, 3, 4, 1], [1, 2, 3, 4]] as [number, number, number, number][]).map((numbers, i): Template => ({
+    id: `camera-location-${i + 1}`,
+    name: `Camera location ${i + 1}`,
+    group: 'Information',
+    description: `4" x 4" · camera 1 at ${['front right', 'back right', 'back left', 'front left'][i]}`,
+    tapeIn: 4,
+    lengthIn: 4,
+    tape: 'white',
+    inverted: false,
+    border: false,
+    fields: [],
+    elements: [
+      { type: 'text', text: 'CAMERA LOCATION', weight: 900, box: { x: 0.068, y: 0.068, w: 0.87, h: 0.057 } },
+      { type: 'text', text: 'FRONT OF TRAILER', weight: 900, box: { x: 0.145, y: 0.17, w: 0.709, h: 0.049 } },
+      { type: 'cameras', numbers, box: { x: 0.259, y: 0.255, w: 0.487, h: 0.49 } },
+      { type: 'text', text: 'BACK OF TRAILER', weight: 900, box: { x: 0.168, y: 0.78, w: 0.665, h: 0.049 } },
+      { type: 'image', src: 'logo', box: { x: 0.29, y: 0.847, w: 0.403, h: 0.068 } },
+    ],
+  })),
+];

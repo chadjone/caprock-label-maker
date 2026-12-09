@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'" />
+  <title>Caprock Label Maker</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><span class="logo-chip"><img src="logo-header.png" alt="Caprock Rentals" /></span><span>Label Maker</span></div>
+    <div class="bar-right">
+      <button id="status" class="pill" title="Click to check the printer">Printer: not checked</button>
+      <button id="open-hub" class="btn ghost">Hub connection</button>
+      <button id="open-settings" class="btn ghost">Printer settings</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="templates">
+      <h2>Labels</h2>
+      <div id="template-list"></div>
+      <div class="row wrap tpl-actions">
+        <button id="new-label" class="btn ghost">+ New label</button>
+        <button id="import-label" class="btn ghost">Open design…</button>
+      </div>
+      <div class="foot">
+        <p class="hint" id="version"></p>
+        <p class="hint" id="update-msg"></p>
+        <div class="row wrap">
+          <button id="update-check" class="link">Check for updates</button>
+          <button id="update-install" class="btn primary small" hidden>Restart to update</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="stage">
+      <div class="stage-head">
+        <div>
+          <h1 id="tpl-name"></h1>
+          <p id="tpl-desc"></p>
+          <div class="row wrap head-actions">
+            <button id="edit-label" class="link"></button>
+            <button id="export-label" class="link" hidden>Save design to a file</button>
+            <button id="delete-label" class="link danger" hidden>Delete</button>
+          </div>
+        </div>
+        <div class="segs">
+          <div class="seg" id="tape-seg" role="group" aria-label="Tape color">
+            <button data-tape="white">White tape</button>
+            <button data-tape="yellow">Yellow tape</button>
+          </div>
+          <div class="seg" id="style-seg" role="group" aria-label="Label style">
+            <button data-rev="0">Black lettering</button>
+            <button data-rev="1">Black background</button>
+          </div>
+        </div>
+      </div>
+      <div class="tape-wrap">
+        <div class="tape" id="tape"><canvas id="preview"></canvas><div id="overlay"></div></div>
+      </div>
+      <p class="hint center" id="stage-hint">This preview is the exact image sent to the printer, dot for dot.</p>
+    </section>
+
+    <aside class="panel" id="design-panel" hidden>
+      <div class="card">
+        <h2>Design a label</h2>
+        <div class="field"><label for="d-name">Name</label><input id="d-name" type="text" maxlength="60" /></div>
+        <div class="row">
+          <label>Tape width</label>
+          <div class="seg" id="d-tape-seg"><button data-in="2">2"</button><button data-in="4">4"</button></div>
+        </div>
+        <div class="row"><label for="d-length">Length, inches</label><input id="d-length" class="short" type="number" min="1" max="48" step="0.25" /></div>
+        <div class="row"><label for="d-orient">Reads</label>
+          <select id="d-orient" class="mid"><option value="wide">Along the tape (wide)</option><option value="tall">Down the tape (tall)</option></select>
+        </div>
+        <label class="check"><input type="checkbox" id="d-border" /> Border</label>
+      </div>
+      <div class="card">
+        <h2>Add</h2>
+        <div class="row wrap">
+          <button id="d-add-text" class="btn ghost small">Text</button>
+          <button id="d-add-unit" class="btn ghost small">Unit number</button>
+          <button id="d-add-lines" class="btn ghost small">Paragraph</button>
+          <button id="d-add-bar" class="btn ghost small">Black bar</button>
+        </div>
+        <select id="d-add-pic"><option value="">Add a picture…</option></select>
+      </div>
+      <div class="card">
+        <h2>Selected piece</h2>
+        <p class="hint" id="d-none">Click a piece on the label to change it. Drag to move it, drag its corner to resize it. Arrow keys nudge.</p>
+        <div id="d-props" class="props">
+          <p id="d-kind" class="kind"></p>
+          <p class="hint" id="d-unit-note">This is filled in with the unit number when you print.</p>
+          <div class="field" id="d-text-row"><label for="d-text">Words</label><textarea id="d-text" rows="1"></textarea></div>
+          <div class="row" id="d-weight-row"><label for="d-weight">Thickness</label>
+            <select id="d-weight" class="mid"><option value="600">Medium</option><option value="700">Bold</option><option value="800">Extra bold</option><option value="900">Heaviest</option></select>
+          </div>
+          <label class="check" id="d-knock-row"><input type="checkbox" id="d-knock" /> Light lettering (to sit on a black bar)</label>
+          <p class="hint">Words grow or shrink to fill their box.</p>
+          <div class="row wrap">
+            <button id="d-center" class="btn ghost small">Center</button>
+            <button id="d-front" class="btn ghost small">To front</button>
+            <button id="d-back" class="btn ghost small">To back</button>
+            <button id="d-dup" class="btn ghost small">Copy</button>
+            <button id="d-delete" class="btn ghost small danger">Remove</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <button id="d-cancel" class="btn ghost">Cancel</button>
+        <button id="d-save" class="btn primary">Save label</button>
+      </div>
+      <div id="d-toast" class="toast" role="status" aria-live="polite"></div>
+    </aside>
+
+    <aside class="panel" id="print-panel">
+      <div class="card">
+        <h2 id="print-title">Print one</h2>
+        <div id="fields"></div>
+        <label class="check" id="border-row"><input type="checkbox" id="border" checked /> Border</label>
+        <div class="row">
+          <label for="copies">Copies</label>
+          <div class="stepper">
+            <button id="copies-minus" aria-label="Fewer copies">−</button>
+            <input id="copies" type="number" min="1" max="99" value="1" />
+            <button id="copies-plus" aria-label="More copies">+</button>
+          </div>
+        </div>
+        <button id="print" class="btn primary big">Print</button>
+      </div>
+
+      <div class="card" id="batch-card">
+        <h2>Print a batch</h2>
+        <p class="hint">One unit number per line, or paste from a sheet.</p>
+        <textarea id="batch" rows="6" placeholder="100355&#10;100455&#10;100555"></textarea>
+        <div class="row">
+          <button id="import-csv" class="btn ghost">Import CSV…</button>
+          <span id="batch-count" class="hint"></span>
+        </div>
+        <input id="csv-file" type="file" accept=".csv,.txt,text/csv,text/plain" hidden />
+        <button id="print-batch" class="btn primary" disabled>Print batch</button>
+      </div>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </aside>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog" class="settings">
+      <h2>Printer settings</h2>
+      <div class="grid">
+        <label>Printer IP address <input id="s-host" type="text" /></label>
+        <label>Port <input id="s-port" type="number" min="1" max="65535" /></label>
+        <label>Resolution
+          <select id="s-dpi"><option value="300">300 dpi</option><option value="203">203 dpi</option></select>
+        </label>
+        <label>Cut
+          <select id="s-cut">
+            <option value="each">After every label</option>
+            <option value="batch">Once, at the end of a batch</option>
+            <option value="off">Never (tear by hand)</option>
+          </select>
+        </label>
+        <label>Darkness (0–15, blank = printer's own) <input id="s-density" type="number" min="0" max="15" placeholder="printer default" /></label>
+        <label>Speed, inches/sec (blank = printer's own) <input id="s-speed" type="number" min="1" max="8" step="0.5" placeholder="printer default" /></label>
+        <label>Nudge left/right, inches <input id="s-ox" type="number" step="0.01" /></label>
+        <label>Nudge up/down the tape, inches <input id="s-oy" type="number" step="0.01" /></label>
+        <label>Tape type
+          <select id="s-cont"><option value="1">Continuous</option><option value="0">Die-cut with gaps</option></select>
+        </label>
+        <label>Gap between die-cut labels, inches <input id="s-gap" type="number" step="0.005" min="0" /></label>
+      </div>
+      <p class="hint">Nudge: a positive left/right value moves the print toward the right edge of the tape as it leaves the printer. A positive up/down value moves it later along the tape.</p>
+      <div class="row wrap">
+        <button type="button" id="s-test" class="btn ghost">Test connection</button>
+        <button type="button" id="s-align4" class="btn ghost">Print alignment test, 4" tape</button>
+        <button type="button" id="s-align2" class="btn ghost">Print alignment test, 2" tape</button>
+      </div>
+      <p id="s-msg" class="hint" role="status"></p>
+      <div class="row end">
+        <button type="button" id="s-cancel" class="btn ghost">Cancel</button>
+        <button type="button" id="s-save" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="hub">
+    <form method="dialog" class="settings">
+      <h2>Hub connection</h2>
+      <p class="hint">Lets the Caprock Hub website print labels through this app on this computer. The Label Maker has to be open for it to work. Nothing outside this computer can reach it.</p>
+      <label class="check"><input type="checkbox" id="h-enabled" /> Let the Hub print through this app</label>
+      <p id="h-state" class="hint" role="status"></p>
+      <div class="grid">
+        <label class="wide">Key (paste this into the Hub)
+          <span class="row"><input id="h-key" type="text" readonly /><button type="button" id="h-copy" class="btn ghost">Copy</button><button type="button" id="h-newkey" class="btn ghost">New key</button></span>
+        </label>
+        <label>Address the Hub calls <input id="h-url" type="text" readonly /></label>
+        <label>Port <input id="h-port" type="number" min="1024" max="65535" /></label>
+        <label class="wide">Websites allowed to print (one per line) <textarea id="h-origins" rows="2"></textarea></label>
+      </div>
+      <details>
+        <summary>For whoever builds the Hub side</summary>
+        <pre id="h-sample" class="sample"></pre>
+        <button type="button" id="h-copy-sample" class="btn ghost small">Copy this</button>
+      </details>
+      <p id="h-msg" class="hint" role="status"></p>
+      <div class="row end">
+        <button type="button" id="h-cancel" class="btn ghost">Close</button>
+        <button type="button" id="h-save" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="renderer.js"></script>
+</body>
+</html>

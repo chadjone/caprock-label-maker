@@ -1,0 +1,97 @@
+{
+  "name": "caprock-label-maker",
+  "productName": "Caprock Label Maker",
+  "version": "0.5.0",
+  "description": "Label designer and printer for the Caprock Rentals LabelTac Pro X",
+  "author": "Caprock Rentals",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "test": "node build.mjs && node --test test/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "pack:mac": "node build.mjs && electron-builder --mac --publish never",
+    "pack:win": "node build.mjs && electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.caprockrentals.labelmaker",
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "mac": {
+      "category": "public.app-category.business",
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Caprock Label Maker sends labels to the label printer on your office network."
+      },
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "icon": "build/icon.icns",
+      "notarize": false
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "chadjone",
+        "repo": "caprock-label-maker",
+        "releaseType": "release"
+      }
+    ],
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Caprock Label Maker",
+      "artifactName": "Caprock-Label-Maker-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "@fontsource/montserrat": "^5.0.0",
+    "@types/node": "^26.6.11",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chadjone/caprock-label-maker.git"
+  }
+}
