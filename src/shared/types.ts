@@ -18,6 +18,12 @@ export interface PrinterSettings {
   continuous: boolean;
   gapIn: number;
   cut: CutMode;
+  /** feed a little tape and cut it off before the first print after the app opens, so that label has even ends */
+  trimFirst: boolean;
+  /** how much tape that first trim feeds, inches */
+  trimIn: number;
+  /** per-label corrections from photo checks, by label id; inches in reading directions (+x right, +y down) */
+  calibration: Record<string, { xIn: number; yIn: number }>;
 }
 
 export const DEFAULT_SETTINGS: PrinterSettings = {
@@ -31,6 +37,9 @@ export const DEFAULT_SETTINGS: PrinterSettings = {
   continuous: true,
   gapIn: 0.125,
   cut: 'each',
+  trimFirst: true,
+  trimIn: 0.5,
+  calibration: {},
 };
 
 /** One label, already rendered: 1 bit per dot, rows across the tape, bit set = black. */
@@ -73,6 +82,19 @@ export interface Api {
   exportTemplate(t: Template): Promise<string>;
   importTemplate(): Promise<Template | string>;
 
+  trimTape(tapeIn: number): Promise<PrintResult>;
+
+  adminStatus(): Promise<AdminStatus>;
+  /** first time: makes the PIN. After that: checks it. Opens the admin area until adminLock. */
+  adminUnlock(pin: string): Promise<AdminStatus | string>;
+  adminLock(): Promise<void>;
+  adminChangePin(pin: string): Promise<AdminStatus | string>;
+  /** save (or with '' remove) the Claude key; admin area must be open */
+  setAiKey(key: string): Promise<AdminStatus | string>;
+
+  checkPhoto(req: PhotoCheckRequest): Promise<PhotoCheckResult | string>;
+  askHelp(question: string, helpText: string): Promise<string>;
+
   getUpdate(): Promise<UpdateStatus>;
   checkUpdate(): Promise<UpdateStatus>;
   installUpdate(): Promise<void>;
@@ -110,6 +132,39 @@ export interface HubStatus {
   settings: HubSettings;
   running: boolean;
   error: string;
+}
+
+// ---------- admin, Claude ----------
+
+export interface AdminStatus {
+  hasPin: boolean;
+  unlocked: boolean;
+  hasAiKey: boolean;
+  /** last four characters of the saved key, for recognising it */
+  aiKeyHint: string;
+}
+
+export interface PhotoCheckRequest {
+  /** JPEG, base64 without the data: prefix */
+  imageBase64: string;
+  labelName: string;
+  /** label size as you read it, inches */
+  widthIn: number;
+  heightIn: number;
+  description: string;
+}
+
+/** What Claude measured on the photo, inches, as you read the label. null = could not tell. */
+export interface PhotoCheckResult {
+  usable: boolean;
+  left: number | null;
+  right: number | null;
+  top: number | null;
+  bottom: number | null;
+  measuredWidthIn: number | null;
+  measuredHeightIn: number | null;
+  confidence: 'high' | 'medium' | 'low';
+  notes: string;
 }
 
 export interface UpdateStatus {

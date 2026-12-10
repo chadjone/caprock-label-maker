@@ -42,7 +42,7 @@ export async function importTemplate(win: BrowserWindow): Promise<Template | str
   });
   if (r.canceled || !r.filePaths[0]) return '';
   try {
-    if (fs.statSync(r.filePaths[0]).size > 1024 * 1024) return 'That file is too big to be a label design.';
+    if (fs.statSync(r.filePaths[0]).size > 12 * 1024 * 1024) return 'That file is too big to be a label design.';
     const raw = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
     const t = cleanTemplate(raw?.template ?? raw);
     if (!t) return 'That file is not a label design.';

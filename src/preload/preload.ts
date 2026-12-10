@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { Api } from '../shared/types';
 
 const api: Api = {
@@ -21,6 +21,15 @@ const api: Api = {
   exportTemplate: (t) => ipcRenderer.invoke('custom:export', t),
   importTemplate: () => ipcRenderer.invoke('custom:import'),
 
+  trimTape: (tapeIn) => ipcRenderer.invoke('printer:trim', tapeIn),
+  adminStatus: () => ipcRenderer.invoke('admin:status'),
+  adminUnlock: (pin) => ipcRenderer.invoke('admin:unlock', pin),
+  adminLock: () => ipcRenderer.invoke('admin:lock'),
+  adminChangePin: (pin) => ipcRenderer.invoke('admin:pin', pin),
+  setAiKey: (key) => ipcRenderer.invoke('admin:aikey', key),
+  checkPhoto: (req) => ipcRenderer.invoke('ai:photo', req),
+  askHelp: (q, help) => ipcRenderer.invoke('ai:ask', q, help),
+
   getUpdate: () => ipcRenderer.invoke('update:get'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
@@ -34,4 +43,9 @@ contextBridge.exposeInMainWorld('caprockSelftest', {
   save: (name: string, data: Uint8Array | string) => ipcRenderer.invoke('selftest:save', name, data),
   done: () => ipcRenderer.invoke('selftest:done'),
   hub: () => ipcRenderer.invoke('selftest:hub'),
+});
+
+// iPhone photos are often HEIC, which the window cannot open; on a Mac the system can convert them.
+contextBridge.exposeInMainWorld('caprockPhoto', {
+  toJpeg: (file: File) => ipcRenderer.invoke('photo:tojpeg', webUtils.getPathForFile(file)),
 });

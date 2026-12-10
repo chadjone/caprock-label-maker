@@ -1,9 +1,13 @@
-import { app, BrowserWindow, clipboard, ipcMain } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, session } from 'electron';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { TEMPLATES } from '../shared/templates';
-import { buildBatch } from '../shared/tspl';
-import type { HubSettings, LabelRequest, PrinterSettings, PrintJob, PrintResult } from '../shared/types';
+import { buildBatch, buildTrim } from '../shared/tspl';
+import { adminChangePin, adminLock, adminStatus, adminUnlock, isUnlocked, setAiKey } from './admin';
+import { askHelp, checkPhoto } from './ai';
+import type { HubSettings, LabelRequest, PhotoCheckRequest, PrinterSettings, PrintJob, PrintResult } from '../shared/types';
 import { exportTemplate, importTemplate, loadCustom, saveCustom } from './custom';
 import { applyHub, hubStatus, loadHub, newKey, saveHub } from './hub';
 import { sendJobs, testConnection } from './printer';
@@ -38,6 +42,8 @@ function createWindow() {
 
 // ---------- printing ----------
 let queue: Promise<unknown> = Promise.resolve();
+/** the tape end has been trimmed since the app opened */
+let trimmed = false;
 /** Print jobs one batch at a time, whoever asked. */
 function printJobs(jobs: PrintJob[]): Promise<PrintResult> {
   const run = async (): Promise<PrintResult> => {
@@ -46,15 +52,20 @@ function printJobs(jobs: PrintJob[]): Promise<PrintResult> {
     let buffers: Buffer[];
     try {
       buffers = buildBatch(fixed, settings);
+      // the first label after the app opens would otherwise come out with extra blank tape on its leading end
+      if (!trimmed && settings.trimFirst && settings.cut !== 'off' && settings.continuous && fixed.length) buffers.unshift(buildTrim(fixed[0].label.widthIn, settings));
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }
     if (selftestDir) {
       const n = fs.readdirSync(selftestDir).filter((f) => f.endsWith('.tspl')).length;
       buffers.forEach((b, i) => fs.writeFileSync(path.join(selftestDir, `job-${n + i}.tspl`), b));
+      trimmed = true;
       return { ok: true, message: `selftest wrote ${buffers.length} job(s)` };
     }
-    return sendJobs(settings, buffers);
+    const r = await sendJobs(settings, buffers);
+    if (r.ok) trimmed = true;
+    return r;
   };
   const p = queue.then(run, run);
   queue = p.catch(() => undefined);
@@ -95,9 +106,45 @@ ipcMain.handle('printer:test', (_e, s: PrinterSettings) => testConnection(s));
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('printer:print', (_e, jobs: PrintJob[]) => printJobs(jobs));
 
-ipcMain.handle('hub:get', () => hubStatus());
-ipcMain.handle('hub:save', (_e, s: HubSettings) => { saveHub({ ...s, key: loadHub().key }); return applyHub(hubContext); });
-ipcMain.handle('hub:newkey', () => { saveHub({ ...loadHub(), key: newKey() }); return hubStatus(); });
+/** Trim the tape end on request. */
+function trimNow(tapeIn: number): Promise<PrintResult> {
+  const run = async (): Promise<PrintResult> => {
+    const settings = loadSettings();
+    const buf = buildTrim(tapeIn === 2 ? 2 : 4, settings);
+    if (selftestDir) { fs.writeFileSync(path.join(selftestDir, 'trim.tspl'), buf); return { ok: true, message: 'selftest wrote trim' }; }
+    const r = await sendJobs(settings, [buf]);
+    if (r.ok) trimmed = true;
+    return r.ok ? { ok: true, message: 'Trimmed the tape end.' } : r;
+  };
+  const p = queue.then(run, run);
+  queue = p.catch(() => undefined);
+  return p;
+}
+ipcMain.handle('printer:trim', (_e, tapeIn: number) => trimNow(tapeIn));
+
+// The Cavvy key and settings are only handed out and changed while the admin area is open.
+const hubForWindow = () => { const h = hubStatus(); return isUnlocked() ? h : { ...h, settings: { ...h.settings, key: '' } }; };
+ipcMain.handle('hub:get', () => hubForWindow());
+ipcMain.handle('hub:save', async (_e, s: HubSettings) => { if (!isUnlocked()) return hubForWindow(); saveHub({ ...s, key: loadHub().key }); await applyHub(hubContext); return hubForWindow(); });
+ipcMain.handle('hub:newkey', () => { if (isUnlocked()) saveHub({ ...loadHub(), key: newKey() }); return hubForWindow(); });
+
+ipcMain.handle('admin:status', () => adminStatus());
+ipcMain.handle('admin:unlock', (_e, pin: unknown) => adminUnlock(pin));
+ipcMain.handle('admin:lock', () => adminLock());
+ipcMain.handle('admin:pin', (_e, pin: unknown) => adminChangePin(pin));
+ipcMain.handle('admin:aikey', (_e, key: unknown) => setAiKey(key));
+ipcMain.handle('photo:tojpeg', (_e, file: unknown) => new Promise<Uint8Array | null>((resolve) => {
+  if (process.platform !== 'darwin' || typeof file !== 'string' || !file || !fs.existsSync(file) || fs.statSync(file).size > 60 * 1024 * 1024) { resolve(null); return; }
+  const out = path.join(os.tmpdir(), `caprock-photo-${Date.now()}.jpg`);
+  execFile('/usr/bin/sips', ['-s', 'format', 'jpeg', file, '--out', out], { timeout: 30000 }, (err) => {
+    let data: Uint8Array | null = null;
+    try { if (!err) data = new Uint8Array(fs.readFileSync(out)); } catch { /* no result */ }
+    fs.rm(out, { force: true }, () => undefined);
+    resolve(data);
+  });
+}));
+ipcMain.handle('ai:photo', (_e, req: PhotoCheckRequest) => checkPhoto(req));
+ipcMain.handle('ai:ask', (_e, q: unknown, help: unknown) => askHelp(q, help));
 ipcMain.handle('clipboard:copy', (_e, text: string) => { clipboard.writeText(String(text).slice(0, 4000)); });
 
 ipcMain.handle('custom:list', () => loadCustom());
@@ -149,6 +196,9 @@ if (!app.requestSingleInstanceLock()) {
     if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); }
   });
   app.whenReady().then(() => {
+    // the font chooser lists the fonts installed on this computer; nothing else is allowed
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb((permission as string) === 'local-fonts'));
+    session.defaultSession.setPermissionCheckHandler((_wc, permission) => (permission as string) === 'local-fonts');
     const win = createWindow();
     if (selftestDir) win.showInactive();
     void applyHub(hubContext);

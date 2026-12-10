@@ -135,3 +135,28 @@ test('saved designs are tidied and junk is dropped', () => {
   assert.equal(list.length, 2);
   assert.notEqual(list[0].id, list[1].id);
 });
+
+// ---------- 0.6 ----------
+import { buildTrim } from '../dist/shared/tspl.mjs';
+test('trim job feeds a short blank piece and cuts', () => {
+  const t = buildTrim(4, { trimIn: 0.5 }).toString('ascii');
+  assert.match(t, /SIZE 4,0\.5\r\n/);
+  assert.match(t, /SET CUTTER BATCH\r\n/);
+  assert.match(t, /PRINT 1,1\r\n$/);
+  assert.match(buildTrim(2, { trimIn: 99 }).toString('ascii'), /SIZE 2,2\r\n/);
+});
+test('designs keep fonts, pictures and border thickness, and drop bad ones', () => {
+  const png = 'data:image/png;base64,AAAA';
+  const t = cleanTemplate({ name: 'x', borderIn: 9, elements: [
+    { type: 'text', text: 'A', font: 'caprock', box: {} },
+    { type: 'text', text: 'B', font: 'Arial "Black"; x', box: {} },
+    { type: 'photo', data: png, box: {} },
+    { type: 'photo', data: 'javascript:alert(1)', box: {} },
+    { type: 'image', src: 'logo-vms', box: {} },
+  ] });
+  assert.equal(t.borderIn, 0.5);
+  assert.equal(t.elements.length, 4);
+  assert.equal(t.elements[0].font, 'caprock');
+  assert.equal(t.elements[1].font, 'Arial Black x');
+  assert.equal(t.elements[2].data, png);
+});

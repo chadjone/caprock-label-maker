@@ -46,3 +46,17 @@ export function buildBatch(jobs: PrintJob[], s: PrinterSettings): Buffer[] {
     return buildJob(j.label, j.copies, s, cutNow);
   });
 }
+
+/** Feed a short piece of blank tape and cut it off, so the next label starts at a clean edge. */
+export function buildTrim(widthIn: number, s: PrinterSettings): Buffer {
+  const len = Math.min(2, Math.max(0.25, s.trimIn || 0.5));
+  return Buffer.concat([
+    enc(`SIZE ${num(widthIn)},${num(len)}`),
+    enc('GAP 0,0'),
+    enc('DIRECTION 1,0'),
+    enc('REFERENCE 0,0'),
+    enc('SET CUTTER BATCH'),
+    enc('CLS'),
+    enc('PRINT 1,1'),
+  ]);
+}

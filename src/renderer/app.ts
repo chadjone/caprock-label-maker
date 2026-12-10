@@ -1,13 +1,15 @@
 import { parseUnitList } from '../shared/batch';
-import type { Api, HubStatus, LabelRequest, PrinterSettings, PrintJob, TapeColor, UpdateStatus } from '../shared/types';
-import { beginDesign, blankTemplate, copyOf, currentDraft, designing, draftIsNew, endDesign, finishedDraft, initDesigner, layoutOverlay } from './designer';
-import { loadAssets, renderAlignmentTest, renderJob, renderLabel, toBitmap } from './render';
+import type { AdminStatus, Api, HubStatus, LabelRequest, PhotoCheckResult, PrinterSettings, PrintJob, TapeColor, UpdateStatus } from '../shared/types';
+import { addPhoto, beginDesign, blankTemplate, copyOf, currentDraft, designing, draftIsNew, endDesign, finishedDraft, initDesigner, layoutOverlay, setFonts } from './designer';
+import { HELP, helpText, searchHelp } from './help';
+import { inkMargins, loadAssets, loadPhotos, renderAlignmentTest, renderJob, renderLabel, toBitmap } from './render';
 import { TEMPLATES, type Template } from '../shared/templates';
 
 declare global {
   interface Window {
     caprock: Api;
     caprockSelftest: { shot(n: string): Promise<void>; save(n: string, d: Uint8Array | string): Promise<void>; done(): Promise<void>; hub(): Promise<unknown> };
+    caprockPhoto: { toJpeg(f: File): Promise<Uint8Array | null> };
   }
 }
 
@@ -207,6 +209,11 @@ function fillSettingsForm(s: PrinterSettings) {
   $<HTMLInputElement>('s-oy').value = String(s.offsetYIn);
   $<HTMLSelectElement>('s-cont').value = s.continuous ? '1' : '0';
   $<HTMLInputElement>('s-gap').value = String(s.gapIn);
+  $<HTMLInputElement>('s-trim').checked = s.trimFirst;
+  $<HTMLInputElement>('s-trim-in').value = String(s.trimIn);
+  const n = Object.keys(s.calibration ?? {}).length;
+  $('s-cal').textContent = n ? `${n} label${n === 1 ? ' has' : 's have'} a correction from a photo check.` : 'No labels have a photo correction.';
+  $('s-cal-clear').hidden = n === 0;
 }
 
 function readSettingsForm(): PrinterSettings {
@@ -226,6 +233,9 @@ function readSettingsForm(): PrinterSettings {
     offsetYIn: n('s-oy', 0),
     continuous: $<HTMLSelectElement>('s-cont').value === '1',
     gapIn: n('s-gap', settings.gapIn),
+    trimFirst: $<HTMLInputElement>('s-trim').checked,
+    trimIn: Math.min(2, Math.max(0.25, n('s-trim-in', settings.trimIn))),
+    calibration: settings.calibration ?? {},
   };
 }
 
@@ -241,29 +251,49 @@ async function printAlignment(tapeIn: number) {
 // ---------- label list ----------
 let deleteArmed = false;
 
+/** groups the person has rolled up; remembered on this computer */
+const closedGroups = new Set<string>((() => { try { return JSON.parse(localStorage.getItem('closedGroups') ?? '[]') as string[]; } catch { return []; } })());
+
 function buildList() {
   const list = $('template-list');
   list.innerHTML = '';
-  let group = '';
-  for (const t of allTemplates()) {
-    if (t.group !== group) {
-      group = t.group;
-      const g = document.createElement('div');
-      g.className = 'group-title';
-      g.textContent = group;
-      list.append(g);
+  const groups = new Map<string, Template[]>();
+  for (const t of allTemplates()) groups.set(t.group, [...(groups.get(t.group) ?? []), t]);
+  for (const [group, items] of groups) {
+    const head = document.createElement('button');
+    head.className = 'group-title';
+    const body = document.createElement('div');
+    body.className = 'group-body';
+    const sync = () => {
+      const open = !closedGroups.has(group);
+      head.setAttribute('aria-expanded', String(open));
+      body.hidden = !open;
+    };
+    head.append(group);
+    const count = document.createElement('span');
+    count.className = 'count';
+    count.textContent = String(items.length);
+    head.append(count);
+    head.addEventListener('click', () => {
+      if (closedGroups.has(group)) closedGroups.delete(group); else closedGroups.add(group);
+      localStorage.setItem('closedGroups', JSON.stringify([...closedGroups]));
+      sync();
+    });
+    sync();
+    for (const t of items) {
+      const b = document.createElement('button');
+      b.className = 'tpl';
+      b.dataset.id = t.id;
+      b.setAttribute('aria-pressed', String(t.id === template.id));
+      const name = document.createElement('strong');
+      name.textContent = t.name;
+      const desc = document.createElement('span');
+      desc.textContent = t.description;
+      b.append(name, desc);
+      b.addEventListener('click', () => { if (!designing()) selectTemplate(t); });
+      body.append(b);
     }
-    const b = document.createElement('button');
-    b.className = 'tpl';
-    b.dataset.id = t.id;
-    b.setAttribute('aria-pressed', String(t.id === template.id));
-    const name = document.createElement('strong');
-    name.textContent = t.name;
-    const desc = document.createElement('span');
-    desc.textContent = t.description;
-    b.append(name, desc);
-    b.addEventListener('click', () => { if (!designing()) selectTemplate(t); });
-    list.append(b);
+    list.append(head, body);
   }
 }
 
@@ -280,7 +310,29 @@ function setDesignMode(on: boolean) {
     : 'This preview is the exact image sent to the printer, dot for dot.';
 }
 
+let fontsLoaded = false;
+/** The fonts installed on this computer, for the designer's font list. */
+async function loadFonts() {
+  if (fontsLoaded) return;
+  fontsLoaded = true;
+  let names: string[] = [];
+  try {
+    const q = (window as unknown as { queryLocalFonts?: () => Promise<{ family: string }[]> }).queryLocalFonts;
+    if (q) names = [...new Set((await q.call(window)).map((f) => f.family))];
+  } catch { /* not allowed or not there: fall back to the well-known list */ }
+  if (!names.length) {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    const probe = 'mmmmmmmmmmlli WQ 0123456789';
+    const width = (font: string) => { ctx.font = `72px ${font}`; return ctx.measureText(probe).width; };
+    const bases = ['monospace', 'serif'].map((b) => [b, width(b)] as const);
+    names = COMMON_FONTS.filter((f) => bases.some(([b, w]) => width(`"${f}", ${b}`) !== w));
+  }
+  setFonts(names.filter((f) => f && !f.startsWith('.') && f !== 'Montserrat').sort((x, y) => x.localeCompare(y)).slice(0, 400));
+}
+const COMMON_FONTS = ['Arial', 'Arial Black', 'Arial Narrow', 'Bahnschrift', 'Calibri', 'Cambria', 'Candara', 'Century Gothic', 'Comic Sans MS', 'Consolas', 'Courier New', 'Franklin Gothic Medium', 'Futura', 'Garamond', 'Georgia', 'Gill Sans', 'Helvetica', 'Helvetica Neue', 'Impact', 'Lucida Sans Unicode', 'Optima', 'Palatino', 'Rockwell', 'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana', 'Avenir', 'Avenir Next', 'Avenir Next Condensed', 'DIN Alternate', 'DIN Condensed', 'Copperplate', 'American Typewriter', 'Menlo', 'Stencil'];
+
 function openDesigner(t: Template, fresh: boolean) {
+  void loadFonts();
   beginDesign(t, fresh, { redraw: (quick) => refresh(quick), dpi: () => settings.dpi });
   tape = t.tape;
   reversed = t.inverted;
@@ -304,6 +356,7 @@ async function closeDesigner(save: boolean) {
   t.inverted = reversed;
   const next = draftIsNew() ? [...custom, t] : custom.map((c) => (c.id === t.id ? t : c));
   custom = await window.caprock.saveCustom(next);
+  await loadPhotos(custom);
   endDesign();
   setDesignMode(false);
   const saved = custom.find((c) => c.id === t.id) ?? TEMPLATES[0];
@@ -338,8 +391,106 @@ function fillHub(h: HubStatus) {
     ``,
     `// GET /v1/ping (no key)   GET /v1/status   GET /v1/templates   GET /v1/label-set?unit=100120`,
   ].join('\n');
-  const pill = $('open-hub');
-  pill.classList.toggle('on', s.enabled && h.running);
+}
+
+function fillAdmin(a: AdminStatus) {
+  $('ai-state').textContent = a.hasAiKey ? `(saved, ends in ${a.aiKeyHint})` : '(not set)';
+  $<HTMLInputElement>('ai-key').value = '';
+  $<HTMLInputElement>('pin-new').value = '';
+}
+
+// ---------- check a print ----------
+type Margins = { left: number; right: number; top: number; bottom: number };
+let checkPlan: { xIn: number; yIn: number } | null = null;
+
+const inches = (v: number) => `${Math.abs(v).toFixed(2)}"`;
+
+/** What the blank space on each side should be for the label on screen, and a description for Claude. */
+function expectedFor(): { margins: Margins; widthIn: number; heightIn: number; description: string } {
+  const border = $<HTMLInputElement>('border').checked;
+  const canvas = renderLabel(template, { values: fieldsFilled() ? values : SAMPLE, border, reversed, dpi: 100 });
+  const m = reversed ? { left: 0, right: 0, top: 0, bottom: 0 } : inkMargins(canvas, 100, false) ?? { left: 0, right: 0, top: 0, bottom: 0 };
+  const widthIn = template.portrait ? template.tapeIn : template.lengthIn;
+  const heightIn = template.portrait ? template.lengthIn : template.tapeIn;
+  const description = [
+    template.description,
+    reversed
+      ? `It is printed as a solid black background with ${tape} lettering, and the black is meant to reach every edge. Measure any unprinted ${tape} strip between each edge and where the black starts (0 when the black reaches the edge).`
+      : `Black printing on ${tape} tape.${border ? ' It has a thin border line all the way around, about 1/8 inch in from each edge.' : ''}`,
+    template.fields.length ? 'It shows a large unit number, a line of contact details and the Caprock Rentals logo.' : '',
+  ].filter(Boolean).join(' ');
+  return { margins: m, widthIn, heightIn, description };
+}
+
+async function photoToJpeg(file: File): Promise<{ base64: string; url: string } | string> {
+  let source: Blob = file;
+  let bmp: ImageBitmap | null = null;
+  try { bmp = await createImageBitmap(source); } catch { /* maybe an iPhone HEIC photo */ }
+  if (!bmp) {
+    const converted = await window.caprockPhoto.toJpeg(file).catch(() => null);
+    if (converted) {
+      source = new Blob([converted as BlobPart], { type: 'image/jpeg' });
+      try { bmp = await createImageBitmap(source); } catch { /* fall through */ }
+    }
+  }
+  if (!bmp) return 'This computer could not open that photo. Save it as a JPG and try again.';
+  const s = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * s);
+  c.height = Math.round(bmp.height * s);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  const url = c.toDataURL('image/jpeg', 0.88);
+  return { base64: url.slice(url.indexOf(',') + 1), url };
+}
+
+function showCheck(r: PhotoCheckResult, want: Margins) {
+  $('c-result').hidden = false;
+  $('c-notes').textContent = r.notes;
+  const rows: [string, number | null, number][] = [['Left', r.left, want.left], ['Right', r.right, want.right], ['Top', r.top, want.top], ['Bottom', r.bottom, want.bottom]];
+  const table = $('c-table');
+  table.innerHTML = '<tr><td></td><td class="n">On your print</td><td class="n">Should be</td></tr>';
+  for (const [name, got, exp] of rows) {
+    const tr = document.createElement('tr');
+    const off = got !== null && Math.abs(got - exp) >= 0.03;
+    tr.innerHTML = `<td>${name} blank space</td><td class="n ${off ? 'off' : ''}">${got === null ? 'could not tell' : inches(got)}</td><td class="n">${inches(exp)}</td>`;
+    table.append(tr);
+  }
+  // how far the print sits from where it should, + = too far right / too far down
+  const drift = (a: number | null, ea: number, b: number | null, eb: number) =>
+    a !== null && b !== null ? ((a - ea) - (b - eb)) / 2 : a !== null ? a - ea : b !== null ? -(b - eb) : 0;
+  const clampFix = (v: number) => (Math.abs(v) < 0.02 ? 0 : Math.max(-0.5, Math.min(0.5, Math.round(v * 100) / 100)));
+  const dx = clampFix(drift(r.left, want.left, r.right, want.right));
+  const dy = clampFix(drift(r.top, want.top, r.bottom, want.bottom));
+  const plan = $('c-plan');
+  if (!r.usable) {
+    checkPlan = null;
+    plan.textContent = 'Claude could not measure this photo. Try again with the whole label in the picture, flat, with a ruler next to it.';
+  } else if (!dx && !dy) {
+    checkPlan = null;
+    plan.textContent = 'This label is printing where it should. Nothing to fix.';
+  } else {
+    checkPlan = { xIn: -dx, yIn: -dy };
+    const parts = [dx ? `${inches(dx)} to the ${dx > 0 ? 'left' : 'right'}` : '', dy ? `${inches(dy)} ${dy > 0 ? 'up' : 'down'}` : ''].filter(Boolean);
+    plan.textContent = `Fix: move the print ${parts.join(' and ')}.${r.confidence === 'low' ? ' Claude was not very sure about this photo, so print one to check after.' : ''}`;
+  }
+  $('c-apply').hidden = !checkPlan;
+}
+
+async function runCheck(file: File) {
+  const state = $('c-state');
+  $('c-result').hidden = true;
+  $('c-apply').hidden = true;
+  checkPlan = null;
+  state.textContent = 'Getting the photo ready…';
+  const jpg = await photoToJpeg(file);
+  if (typeof jpg === 'string') { state.textContent = jpg; return; }
+  $<HTMLImageElement>('c-thumb').src = jpg.url;
+  state.textContent = 'Claude is measuring the photo. This takes up to a minute…';
+  const want = expectedFor();
+  const r = await window.caprock.checkPhoto({ imageBase64: jpg.base64, labelName: template.name, widthIn: want.widthIn, heightIn: want.heightIn, description: want.description });
+  if (typeof r === 'string') { state.textContent = r; return; }
+  state.textContent = '';
+  showCheck(r, want.margins);
 }
 
 function showUpdate(u: UpdateStatus) {
@@ -355,6 +506,8 @@ async function start() {
   await loadAssets();
 
   custom = await window.caprock.listCustom();
+  await loadPhotos(custom);
+  setFonts([]);
   buildList();
   $('version').textContent = `Version ${await window.caprock.version()}`;
 
@@ -398,6 +551,11 @@ async function start() {
   const dlg = $<HTMLDialogElement>('settings');
   $('open-settings').addEventListener('click', () => { fillSettingsForm(settings); $('s-msg').textContent = ''; dlg.showModal(); });
   $('s-cancel').addEventListener('click', () => dlg.close());
+  $('s-cal-clear').addEventListener('click', async () => {
+    settings = await window.caprock.saveSettings({ ...readSettingsForm(), calibration: {} });
+    fillSettingsForm(settings);
+    $('s-msg').textContent = 'Photo corrections cleared.';
+  });
   $('s-save').addEventListener('click', async () => { settings = await window.caprock.saveSettings(readSettingsForm()); dlg.close(); refresh(); void checkPrinter(); });
   $('s-test').addEventListener('click', async () => {
     $('s-msg').textContent = 'Checking…';
@@ -417,6 +575,7 @@ async function start() {
     const r = await window.caprock.importTemplate();
     if (typeof r === 'string') { if (r) toast(r, 'bad'); return; }
     custom = await window.caprock.saveCustom([...custom, r]);
+    await loadPhotos(custom);
     const added = custom.find((c) => c.id === r.id) ?? custom[custom.length - 1];
     buildList();
     selectTemplate(added);
@@ -443,8 +602,168 @@ async function start() {
   });
   let hubNow = await window.caprock.getHub();
   fillHub(hubNow);
-  $('open-hub').addEventListener('click', async () => { hubNow = await window.caprock.getHub(); fillHub(hubNow); $('h-msg').textContent = ''; hub.showModal(); });
+
+  // the three-dot menu
+  const menu = $('menu');
+  const setMenu = (open: boolean) => { menu.hidden = !open; $('open-menu').setAttribute('aria-expanded', String(open)); };
+  $('open-menu').addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.hidden); });
+  document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target as Node)) setMenu(false); });
+  $('menu-trim').addEventListener('click', async () => {
+    setMenu(false);
+    toast('Trimming the tape end…');
+    const r = await window.caprock.trimTape(template.tapeIn);
+    toast(r.message, r.ok ? 'ok' : 'bad');
+  });
+
+  // Cavvy connection sits behind the admin PIN
+  const pinDlg = $<HTMLDialogElement>('pin');
+  const openHub = async () => {
+    hubNow = await window.caprock.getHub();
+    fillHub(hubNow);
+    fillAdmin(await window.caprock.adminStatus());
+    $('h-msg').textContent = '';
+    hub.showModal();
+  };
+  $('open-hub').addEventListener('click', async () => {
+    setMenu(false);
+    const a = await window.caprock.adminStatus();
+    $('pin-title').textContent = a.hasPin ? 'Admin PIN' : 'Create the admin PIN';
+    $('pin-hint').textContent = a.hasPin
+      ? 'Cavvy connection is for admins. Type the admin PIN to open it.'
+      : 'Cavvy connection is for admins. Choose a PIN of 4 to 12 digits. Anyone who knows it can change these settings on this computer, so keep it to yourself.';
+    $<HTMLInputElement>('pin-again').hidden = a.hasPin;
+    $('pin-ok').textContent = a.hasPin ? 'Open' : 'Create PIN';
+    $<HTMLInputElement>('pin-input').value = '';
+    $<HTMLInputElement>('pin-again').value = '';
+    $('pin-msg').textContent = '';
+    pinDlg.showModal();
+    $<HTMLInputElement>('pin-input').focus();
+  });
+  const submitPin = async () => {
+    const pin = $<HTMLInputElement>('pin-input').value.trim();
+    const again = $<HTMLInputElement>('pin-again');
+    if (!again.hidden && again.value.trim() !== pin) { $('pin-msg').textContent = 'The two PINs do not match.'; return; }
+    const r = await window.caprock.adminUnlock(pin);
+    if (typeof r === 'string') { $('pin-msg').textContent = r; return; }
+    pinDlg.close();
+    await openHub();
+  };
+  $('pin-ok').addEventListener('click', () => void submitPin());
+  $('pin-cancel').addEventListener('click', () => pinDlg.close());
+  for (const id of ['pin-input', 'pin-again']) $(id).addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); void submitPin(); } });
+  hub.addEventListener('close', () => void window.caprock.adminLock());
+  $('ai-save').addEventListener('click', async () => {
+    const key = $<HTMLInputElement>('ai-key').value.trim();
+    if (!key) { $('h-msg').textContent = 'Paste the Claude key first.'; return; }
+    const r = await window.caprock.setAiKey(key);
+    if (typeof r === 'string') { $('h-msg').textContent = r; return; }
+    fillAdmin(r);
+    $('h-msg').textContent = 'Claude key saved on this computer.';
+  });
+  $('ai-clear').addEventListener('click', async () => {
+    const r = await window.caprock.setAiKey('');
+    if (typeof r !== 'string') { fillAdmin(r); $('h-msg').textContent = 'Claude key removed from this computer.'; }
+  });
+  $('pin-change').addEventListener('click', async () => {
+    const r = await window.caprock.adminChangePin($<HTMLInputElement>('pin-new').value.trim());
+    $('h-msg').textContent = typeof r === 'string' ? r : 'Admin PIN changed.';
+    if (typeof r !== 'string') fillAdmin(r);
+  });
   $('h-cancel').addEventListener('click', () => hub.close());
+
+  // check a print
+  const check = $<HTMLDialogElement>('check');
+  const syncCheck = () => { $('c-reset').hidden = !settings.calibration?.[template.id]; };
+  $('open-check').addEventListener('click', () => {
+    if (designing()) return;
+    $('c-label').textContent = template.name;
+    $('c-state').textContent = '';
+    $('c-result').hidden = true;
+    $('c-apply').hidden = true;
+    checkPlan = null;
+    syncCheck();
+    check.showModal();
+  });
+  $('c-close').addEventListener('click', () => check.close());
+  $('c-pick').addEventListener('click', () => $<HTMLInputElement>('c-file').click());
+  $('c-file').addEventListener('change', (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    (e.target as HTMLInputElement).value = '';
+    if (f) void runCheck(f);
+  });
+  check.addEventListener('dragover', (e) => e.preventDefault());
+  check.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) void runCheck(f); });
+  $('c-apply').addEventListener('click', async () => {
+    if (!checkPlan) return;
+    const was = settings.calibration?.[template.id] ?? { xIn: 0, yIn: 0 };
+    const lim = (v: number) => Math.max(-0.75, Math.min(0.75, Math.round(v * 100) / 100));
+    const next = { xIn: lim(was.xIn + checkPlan.xIn), yIn: lim(was.yIn + checkPlan.yIn) };
+    settings = await window.caprock.saveSettings({ ...settings, calibration: { ...settings.calibration, [template.id]: next } });
+    checkPlan = null;
+    $('c-apply').hidden = true;
+    $('c-plan').textContent = `Saved. "${template.name}" now prints with that fix. Print one to check.`;
+    syncCheck();
+  });
+  $('c-reset').addEventListener('click', async () => {
+    const rest = { ...settings.calibration };
+    delete rest[template.id];
+    settings = await window.caprock.saveSettings({ ...settings, calibration: rest });
+    $('c-state').textContent = `Removed the correction for "${template.name}".`;
+    syncCheck();
+  });
+
+  // help box
+  const helpQ = $<HTMLInputElement>('help-q');
+  const helpPanel = $('help-panel');
+  const showHelp = () => {
+    const found = searchHelp(helpQ.value);
+    const host = $('help-results');
+    host.innerHTML = '';
+    if (!found.length) {
+      const none = document.createElement('p');
+      none.className = 'help-none';
+      none.textContent = 'Nothing in the help matches that. Try other words, or ask Claude below.';
+      host.append(none);
+    }
+    found.slice(0, helpQ.value.trim() ? 6 : HELP.length).forEach((t, i) => {
+      const d = document.createElement('details');
+      d.className = 'help-item';
+      d.open = !!helpQ.value.trim() && i === 0;
+      const s = document.createElement('summary');
+      s.textContent = t.title;
+      const b = document.createElement('p');
+      b.textContent = t.body;
+      d.append(s, b);
+      host.append(d);
+    });
+    $('help-ask').hidden = helpQ.value.trim().length < 4;
+    helpPanel.hidden = false;
+  };
+  helpQ.addEventListener('focus', showHelp);
+  helpQ.addEventListener('input', () => { $('help-answer').textContent = ''; showHelp(); });
+  helpQ.addEventListener('keydown', (e) => { if (e.key === 'Escape') { helpPanel.hidden = true; helpQ.blur(); } });
+  document.addEventListener('click', (e) => { if (!helpPanel.hidden && !(e.target as HTMLElement).closest('.help-box')) helpPanel.hidden = true; });
+  $('help-ask').addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('help-ask');
+    btn.disabled = true;
+    $('help-answer').textContent = 'Asking Claude…';
+    $('help-answer').textContent = await window.caprock.askHelp(helpQ.value, helpText());
+    btn.disabled = false;
+  });
+  $('menu-help').addEventListener('click', (e) => { e.stopPropagation(); setMenu(false); helpQ.value = ''; helpQ.focus(); showHelp(); });
+
+  // drag a picture from the computer onto the label being designed
+  const tapeEl = $('tape');
+  const hasFiles = (e: DragEvent) => designing() && !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  tapeEl.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); $('drop-hint').hidden = false; });
+  tapeEl.addEventListener('dragleave', () => { $('drop-hint').hidden = true; });
+  tapeEl.addEventListener('drop', async (e) => {
+    $('drop-hint').hidden = true;
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    const f = e.dataTransfer!.files[0];
+    if (f) $('d-toast').textContent = await addPhoto(f);
+  });
   $('h-save').addEventListener('click', async () => { hubNow = await window.caprock.saveHub(readHub(hubNow)); fillHub(hubNow); $('h-msg').textContent = hubNow.error ? '' : 'Saved.'; });
   $('h-copy').addEventListener('click', async () => { if (hubNow.settings.key) { await window.caprock.copy(hubNow.settings.key); $('h-msg').textContent = 'Key copied.'; } });
   $('h-copy-sample').addEventListener('click', async () => { await window.caprock.copy($('h-sample').textContent ?? ''); $('h-msg').textContent = 'Copied.'; });
@@ -516,7 +835,32 @@ async function selftest() {
   $('d-add-unit').click();
   $('d-add-bar').click();
   $('d-add-lines').click();
-  await wait(200);
+  // a piece in the Caprock font, a logo from the new set, a thick border
+  $('d-add-text').click();
+  const fontSel = $<HTMLSelectElement>('d-font');
+  fontSel.value = 'caprock';
+  fontSel.dispatchEvent(new Event('change'));
+  const picSel = $<HTMLSelectElement>('d-add-pic');
+  picSel.value = 'logo-stacked';
+  picSel.dispatchEvent(new Event('change'));
+  const bw = $<HTMLSelectElement>('d-border-w');
+  bw.value = '0.125';
+  bw.dispatchEvent(new Event('change'));
+  // a dropped-in picture
+  const pic = document.createElement('canvas');
+  pic.width = 300; pic.height = 200;
+  const pc = pic.getContext('2d')!;
+  pc.fillStyle = '#fff'; pc.fillRect(0, 0, 300, 200);
+  pc.fillStyle = '#c00'; pc.beginPath(); pc.arc(150, 100, 80, 0, 7); pc.fill();
+  const blob = await new Promise<Blob>((r) => pic.toBlob((b) => r(b!), 'image/png'));
+  await st.save('photo-msg.txt', `[${await addPhoto(blob)}]`);
+  // lay the pieces out so the screenshot is readable
+  const spots = [[0.05, 0.05, 0.4, 0.2], [0.72, 0.72, 0.25, 0.22], [0.5, 0.05, 0.45, 0.2], [0.05, 0.3, 0.9, 0.08], [0.05, 0.42, 0.4, 0.2], [0.3, 0.68, 0.4, 0.26], [0.5, 0.42, 0.3, 0.22], [0.02, 0.68, 0.2, 0.28]];
+  currentDraft().elements.forEach((e, i) => { const s = spots[i]; if (s) e.box = { x: s[0], y: s[1], w: s[2], h: s[3] }; });
+  const capText = currentDraft().elements[5];
+  if (capText.type === 'text') capText.text = 'CAPROCK FONT';
+  refresh();
+  await wait(400);
   await st.shot('screen-designer.png');
   $('d-save').click();
   await wait(400);
@@ -530,9 +874,49 @@ async function selftest() {
   // hub: turn it on and print through the real local address
   const hubResult = await st.hub();
   await st.save('hub.json', JSON.stringify(hubResult, null, 2));
+  const locked = await window.caprock.getHub();
+  $('open-menu').click();
+  await wait(150);
+  await st.shot('screen-menu.png');
   $('open-hub').click();
   await wait(300);
+  await st.shot('screen-pin.png');
+  $<HTMLInputElement>('pin-input').value = '2468';
+  $<HTMLInputElement>('pin-again').value = '2468';
+  $('pin-ok').click();
+  await wait(500);
   await st.shot('screen-hub.png');
+  const open = await window.caprock.getHub();
+  const badKey = await window.caprock.setAiKey('nope');
+  $<HTMLDialogElement>('hub').close();
+  await wait(100);
+  const wrong = await window.caprock.adminUnlock('1111');
+  const afterLock = await window.caprock.getHub();
+  await st.save('admin.json', JSON.stringify({ lockedKey: locked.settings.key, openKeyLen: open.settings.key.length, badKey, wrong, afterLockKey: afterLock.settings.key, status: await window.caprock.adminStatus() }, null, 2));
+
+  // photo check without a key, help, trim, rolled-up groups
+  selectTemplate(TEMPLATES[0]);
+  $('open-check').click();
+  await wait(150);
+  const noKey = await window.caprock.checkPhoto({ imageBase64: 'x'.repeat(2000), labelName: 't', widthIn: 12, heightIn: 4, description: 'd' });
+  $('c-state').textContent = typeof noKey === 'string' ? noKey : 'unexpected';
+  showCheck({ usable: true, left: 0.31, right: 0.19, top: 0.16, bottom: 0.16, measuredWidthIn: 12.4, measuredHeightIn: 4, confidence: 'medium', notes: 'There is more blank space on the left side than on the right.' }, expectedFor().margins);
+  await wait(150);
+  await st.shot('screen-check.png');
+  await st.save('check.json', JSON.stringify({ noKey, plan: checkPlan, expected: expectedFor() }, null, 2));
+  $<HTMLDialogElement>('check').close();
+  const helpQ = $<HTMLInputElement>('help-q');
+  helpQ.value = 'label is off center';
+  helpQ.dispatchEvent(new Event('input'));
+  await wait(150);
+  await st.shot('screen-help.png');
+  await st.save('help.json', JSON.stringify({ found: searchHelp('printer red not working').map((t) => t.title).slice(0, 3), ask: await window.caprock.askHelp('how do I print', helpText()) }));
+  $('help-panel').hidden = true;
+  await st.save('trim.json', JSON.stringify(await window.caprock.trimTape(4)));
+  (document.querySelectorAll('.group-title')[1] as HTMLElement).click();
+  (document.querySelectorAll('.group-title')[2] as HTMLElement).click();
+  await wait(150);
+  await st.shot('screen-groups.png');
   await st.done();
 }
 

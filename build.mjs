@@ -14,6 +14,8 @@ cpSync('src/renderer/styles.css', 'dist/styles.css');
 cpSync('assets/logo.png', 'dist/logo.png');
 cpSync('assets/logo-header.png', 'dist/logo-header.png');
 for (const i of ['electric', 'powerlines', 'level', 'nutbolt', 'south']) cpSync(`assets/icon-${i}.png`, `dist/icon-${i}.png`);
+for (const f of ['logo-stacked-ink', 'logo-large', 'logo-mark', 'logo-surveillance', 'logo-vms']) cpSync(`assets/${f}.png`, `dist/${f}.png`);
+cpSync('node_modules/@fontsource/roboto-condensed/files/roboto-condensed-latin-900-normal.woff2', 'dist/fonts/roboto-condensed-900.woff2');
 for (const w of [600, 700, 800, 900]) {
   cpSync(`node_modules/@fontsource/montserrat/files/montserrat-latin-${w}-normal.woff2`, `dist/fonts/montserrat-${w}.woff2`);
 }

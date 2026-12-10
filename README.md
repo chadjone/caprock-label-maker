@@ -88,3 +88,24 @@ local Hub listener and updates, `src/renderer` the window, drawing and designer.
 Push a tag like `v0.5.0` that matches `package.json`. The Release workflow builds
 the Windows installer and, when the Mac signing secrets are set, the signed Mac
 build, and publishes them. Installed apps pick the release up on their own.
+
+
+## Added in 0.6
+
+- **Three-dot menu** (top right): Trim the tape end, Help, and Cavvy connection. Cavvy connection is behind an
+  admin PIN, made the first time it is opened on a computer. Only a salted hash is kept (`admin.json` in the
+  app's data folder). A lost PIN is reset by deleting that file; the Claude key goes with it.
+- **Claude key**: saved per computer in the admin area, encrypted with the operating system's keychain where
+  available. It is never in the source or the installers. Used for Check a print and the Ask Claude button.
+- **Check a print**: a photo of a printed label next to a ruler is measured by Claude; the app compares the blank
+  space on each side with what the label should have and saves a correction for that one label
+  (`calibration` in `settings.json`).
+- **Trim before the first print**: one short blank piece is fed and cut before the first job after the app opens
+  (Printer settings).
+- **Designer**: center lines and snap guides (hold Alt to switch snapping off), all Caprock logos, your own
+  pictures by button or drag and drop (stored inside the design as black artwork), a font list with the two
+  Caprock fonts first, and border thickness. Border off prints edge to edge.
+- **Caprock font**: the logo is set in Helvetica Neue Condensed Black. That face ships with macOS but cannot be
+  redistributed, so on computers without it the app uses Roboto Condensed Black, which is bundled.
+- **Label list** groups roll up and stay rolled up.
+- **Help box** (top right): searchable built-in how-to (`src/renderer/help.ts`).

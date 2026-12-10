@@ -10,9 +10,27 @@
   <header class="bar">
     <div class="brand"><span class="logo-chip"><img src="logo-header.png" alt="Caprock Rentals" /></span><span>Label Maker</span></div>
     <div class="bar-right">
+      <div class="help-box">
+        <input id="help-q" type="search" placeholder="Search help or ask a question" autocomplete="off" spellcheck="false" aria-label="Search help" />
+        <div id="help-panel" class="help-panel" hidden>
+          <div id="help-results"></div>
+          <div class="help-ask">
+            <button id="help-ask" class="btn ghost small">Ask Claude this question</button>
+            <p id="help-answer" class="help-answer" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
       <button id="status" class="pill" title="Click to check the printer">Printer: not checked</button>
-      <button id="open-hub" class="btn ghost">Cavvy connection</button>
+      <button id="open-check" class="btn ghost" title="A print came out off-center? Check it with a photo.">Check a print</button>
       <button id="open-settings" class="btn ghost">Printer settings</button>
+      <div class="menu-box">
+        <button id="open-menu" class="dots" aria-label="More" aria-haspopup="true" aria-expanded="false" title="More"><span></span><span></span><span></span></button>
+        <div id="menu" class="menu" hidden>
+          <button id="menu-trim">Trim the tape end</button>
+          <button id="menu-help">Help</button>
+          <button id="open-hub">Cavvy connection <span class="tag">admin</span></button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -57,7 +75,7 @@
         </div>
       </div>
       <div class="tape-wrap">
-        <div class="tape" id="tape"><canvas id="preview"></canvas><div id="overlay"></div></div>
+        <div class="tape" id="tape"><canvas id="preview"></canvas><div id="guides"></div><div id="overlay"></div><div id="drop-hint" hidden>Drop the picture here</div></div>
       </div>
       <p class="hint center" id="stage-hint">This preview is the exact image sent to the printer, dot for dot.</p>
     </section>
@@ -74,7 +92,13 @@
         <div class="row"><label for="d-orient">Reads</label>
           <select id="d-orient" class="mid"><option value="wide">Along the tape (wide)</option><option value="tall">Down the tape (tall)</option></select>
         </div>
-        <label class="check"><input type="checkbox" id="d-border" /> Border</label>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="d-border" /> Border</label>
+          <select id="d-border-w" class="mid" aria-label="Border thickness">
+            <option value="0.035">Thin line</option><option value="0.07">Medium line</option><option value="0.125">Thick line</option><option value="0.2">Extra thick line</option>
+          </select>
+        </div>
+        <p class="hint">With the border off, the label prints edge to edge.</p>
       </div>
       <div class="card">
         <h2>Add</h2>
@@ -84,7 +108,10 @@
           <button id="d-add-lines" class="btn ghost small">Paragraph</button>
           <button id="d-add-bar" class="btn ghost small">Black bar</button>
         </div>
-        <select id="d-add-pic"><option value="">Add a picture…</option></select>
+        <select id="d-add-pic"><option value="">Add a Caprock logo or symbol…</option></select>
+        <button id="d-add-photo" class="btn ghost small">Add your own picture…</button>
+        <input id="d-photo-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden />
+        <p class="hint">Or drag a picture from your computer onto the label. Pictures print in solid black.</p>
       </div>
       <div class="card">
         <h2>Selected piece</h2>
@@ -93,13 +120,17 @@
           <p id="d-kind" class="kind"></p>
           <p class="hint" id="d-unit-note">This is filled in with the unit number when you print.</p>
           <div class="field" id="d-text-row"><label for="d-text">Words</label><textarea id="d-text" rows="1"></textarea></div>
+          <div class="row" id="d-font-row"><label for="d-font">Font</label>
+            <select id="d-font" class="mid"></select>
+          </div>
           <div class="row" id="d-weight-row"><label for="d-weight">Thickness</label>
             <select id="d-weight" class="mid"><option value="600">Medium</option><option value="700">Bold</option><option value="800">Extra bold</option><option value="900">Heaviest</option></select>
           </div>
           <label class="check" id="d-knock-row"><input type="checkbox" id="d-knock" /> Light lettering (to sit on a black bar)</label>
           <p class="hint">Words grow or shrink to fill their box.</p>
           <div class="row wrap">
-            <button id="d-center" class="btn ghost small">Center</button>
+            <button id="d-center" class="btn ghost small" title="Center left to right">Center ↔</button>
+            <button id="d-middle" class="btn ghost small" title="Center top to bottom">Center ↕</button>
             <button id="d-front" class="btn ghost small">To front</button>
             <button id="d-back" class="btn ghost small">To back</button>
             <button id="d-dup" class="btn ghost small">Copy</button>
@@ -170,6 +201,14 @@
         </label>
         <label>Gap between die-cut labels, inches <input id="s-gap" type="number" step="0.005" min="0" /></label>
       </div>
+      <div class="row wrap">
+        <label class="check"><input type="checkbox" id="s-trim" /> Trim the tape end before the first print after the app opens</label>
+        <label class="inline">Trim length, inches <input id="s-trim-in" class="short" type="number" min="0.25" max="2" step="0.05" /></label>
+      </div>
+      <div class="row wrap">
+        <span class="hint" id="s-cal"></span>
+        <button type="button" id="s-cal-clear" class="link">Clear photo corrections</button>
+      </div>
       <p class="hint">Nudge: a positive left/right value moves the print toward the right edge of the tape as it leaves the printer. A positive up/down value moves it later along the tape.</p>
       <div class="row wrap">
         <button type="button" id="s-test" class="btn ghost">Test connection</button>
@@ -202,10 +241,64 @@
         <pre id="h-sample" class="sample"></pre>
         <button type="button" id="h-copy-sample" class="btn ghost small">Copy this</button>
       </details>
+      <h2>Claude</h2>
+      <p class="hint">Claude checks photos of printed labels and answers questions in the help box. It needs a key from platform.claude.com. The key stays on this computer.</p>
+      <div class="grid">
+        <label class="wide">Claude key <span id="ai-state" class="hint"></span>
+          <span class="row"><input id="ai-key" type="password" placeholder="sk-ant-…" autocomplete="off" /><button type="button" id="ai-save" class="btn ghost">Save key</button><button type="button" id="ai-clear" class="btn ghost">Remove</button></span>
+        </label>
+        <label class="wide">Change the admin PIN
+          <span class="row"><input id="pin-new" type="password" inputmode="numeric" placeholder="New PIN, 4 to 12 digits" autocomplete="off" /><button type="button" id="pin-change" class="btn ghost">Change PIN</button></span>
+        </label>
+      </div>
       <p id="h-msg" class="hint" role="status"></p>
       <div class="row end">
         <button type="button" id="h-cancel" class="btn ghost">Close</button>
         <button type="button" id="h-save" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="pin">
+    <form method="dialog" class="settings narrow">
+      <h2 id="pin-title">Admin PIN</h2>
+      <p class="hint" id="pin-hint"></p>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="12" placeholder="PIN" autocomplete="off" />
+      <input id="pin-again" type="password" inputmode="numeric" maxlength="12" placeholder="Type it again" autocomplete="off" hidden />
+      <p id="pin-msg" class="hint bad-text" role="status"></p>
+      <div class="row end">
+        <button type="button" id="pin-cancel" class="btn ghost">Cancel</button>
+        <button type="button" id="pin-ok" class="btn primary">Open</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="check">
+    <form method="dialog" class="settings">
+      <h2>Check a print</h2>
+      <p class="hint">Did a label come out off-center, or with more blank space on one side? Fix that one label from a photo.</p>
+      <ol class="steps">
+        <li>Print the label and lay it flat on a plain surface, the right way up.</li>
+        <li>Lay a ruler or tape measure next to it.</li>
+        <li>Take a photo from straight above, with the whole label and the ruler in it.</li>
+        <li>Choose the photo below, or drag it into this window.</li>
+      </ol>
+      <p class="hint">Checking: <strong id="c-label"></strong></p>
+      <div class="row wrap">
+        <button type="button" id="c-pick" class="btn primary">Choose a photo…</button>
+        <input id="c-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic" hidden />
+        <span id="c-state" class="hint" role="status"></span>
+      </div>
+      <div id="c-result" class="c-result" hidden>
+        <img id="c-thumb" alt="The photo you chose" />
+        <div>
+          <p id="c-notes"></p>
+          <table class="measure"><tbody id="c-table"></tbody></table>
+          <p id="c-plan" class="plan"></p>
+        </div>
+      </div>
+      <div class="row end">
+        <button type="button" id="c-reset" class="link" hidden>Remove this label's correction</button>
+        <button type="button" id="c-close" class="btn ghost">Close</button>
+        <button type="button" id="c-apply" class="btn primary" hidden>Fix this label</button>
       </div>
     </form>
   </dialog>

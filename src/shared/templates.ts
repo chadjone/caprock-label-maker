@@ -3,15 +3,27 @@ import type { TapeColor } from './types';
 /** A box in fractions of the label (0-1), measured on the label as you read it. */
 export interface Box { x: number; y: number; w: number; h: number }
 
-export type ImageName = 'logo' | 'electric' | 'powerlines' | 'level' | 'nutbolt' | 'south';
+export type ImageName = 'logo' | 'logo-stacked' | 'logo-large' | 'logo-mark' | 'logo-surveillance' | 'logo-vms' | 'electric' | 'powerlines' | 'level' | 'nutbolt' | 'south';
+export const IMAGE_NAMES: ImageName[] = ['logo', 'logo-stacked', 'logo-large', 'logo-mark', 'logo-surveillance', 'logo-vms', 'electric', 'powerlines', 'level', 'nutbolt', 'south'];
+
+/**
+ * Lettering styles. Left out = the Caprock Rentals unit number font (Montserrat).
+ * 'caprock' = the font of the Caprock logo. Anything else is the name of a font
+ * installed on the computer.
+ */
+export const FONT_UNIT = 'unit';
+export const FONT_CAPROCK = 'caprock';
+export const DEFAULT_BORDER_IN = 0.035;
 type Weight = 600 | 700 | 800 | 900;
 
 export type Element =
   /** one line, scaled to fill its box; knockout = tape-colored text on a black bar */
-  | { type: 'text'; text: string; weight: Weight; box: Box; letterSpacingEm?: number; knockout?: boolean }
+  | { type: 'text'; text: string; weight: Weight; box: Box; letterSpacingEm?: number; knockout?: boolean; font?: string }
   /** several centered lines, scaled together to fill the box */
-  | { type: 'lines'; lines: string[]; weight: Weight; box: Box; letterSpacingEm?: number; lineHeight: number }
+  | { type: 'lines'; lines: string[]; weight: Weight; box: Box; letterSpacingEm?: number; lineHeight: number; font?: string }
   | { type: 'image'; src: ImageName; box: Box }
+  /** a picture the person dropped in; data is a PNG data address, black artwork on clear */
+  | { type: 'photo'; data: string; box: Box }
   /** solid black bar */
   | { type: 'bar'; box: Box }
   /** the four-camera X diagram; numbers run top-left, top-right, bottom-right, bottom-left */
@@ -33,6 +45,8 @@ export interface Template {
   inverted: boolean;
   /** starts with the border on */
   border: boolean;
+  /** border line thickness in inches; left out = the standard thin line */
+  borderIn?: number;
   /** fields the person fills in; {{key}} in element text is replaced */
   fields: { key: string; label: string; placeholder: string }[];
   elements: Element[];

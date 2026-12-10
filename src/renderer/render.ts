@@ -1,5 +1,5 @@
 import type { LabelBitmap, PrinterSettings, PrintJob } from '../shared/types';
-import type { Box, ImageName, Template } from '../shared/templates';
+import { DEFAULT_BORDER_IN, FONT_CAPROCK, type Box, type ImageName, type Template } from '../shared/templates';
 
 export interface RenderOptions {
   values: Record<string, string>;
@@ -11,13 +11,15 @@ export interface RenderOptions {
 
 const images: Partial<Record<ImageName, HTMLImageElement>> = {};
 const IMAGE_FILES: Record<ImageName, string> = {
-  logo: 'logo.png', electric: 'icon-electric.png', powerlines: 'icon-powerlines.png',
+  logo: 'logo.png', 'logo-stacked': 'logo-stacked-ink.png', 'logo-large': 'logo-large.png', 'logo-mark': 'logo-mark.png',
+  'logo-surveillance': 'logo-surveillance.png', 'logo-vms': 'logo-vms.png', electric: 'icon-electric.png', powerlines: 'icon-powerlines.png',
   level: 'icon-level.png', nutbolt: 'icon-nutbolt.png', south: 'icon-south.png',
 };
 
 /** Load the bundled fonts and logo once, before the first render. */
 export async function loadAssets(): Promise<void> {
   await Promise.all([600, 700, 800, 900].map((w) => document.fonts.load(`${w} 40px Montserrat`, '0123456789 CAPROCK')));
+  await document.fonts.load(`900 40px "${CAPROCK_FAMILY}"`, 'CAPROCK RENTALS').catch(() => undefined);
   await Promise.all((Object.keys(IMAGE_FILES) as ImageName[]).map((name) => new Promise<void>((resolve, reject) => {
     const img = new Image();
     img.onload = () => { images[name] = img; resolve(); };
@@ -26,13 +28,37 @@ export async function loadAssets(): Promise<void> {
   })));
 }
 
+/** Pictures people dropped into their own designs, by their data address. */
+const photos = new Map<string, HTMLImageElement>();
+
+/** Get every dropped-in picture of these labels ready to draw. Safe to call again. */
+export async function loadPhotos(templates: Template[]): Promise<void> {
+  const wanted = new Set<string>();
+  for (const t of templates) for (const e of t.elements) if (e.type === 'photo' && !photos.has(e.data)) wanted.add(e.data);
+  await Promise.all([...wanted].map((data) => new Promise<void>((resolve) => {
+    const img = new Image();
+    img.onload = () => { photos.set(data, img); resolve(); };
+    img.onerror = () => resolve();
+    img.src = data;
+  })));
+}
+
+/** The family the logo lettering is drawn in: Helvetica Neue Condensed Black where the computer has it, a close match otherwise. */
+export const CAPROCK_FAMILY = 'Caprock Logo';
+/** Turn a label's font choice into something the canvas understands. */
+function family(font?: string): string {
+  if (!font || font === 'unit') return 'Montserrat';
+  if (font === FONT_CAPROCK) return `"${CAPROCK_FAMILY}", "Arial Narrow", sans-serif`;
+  return `"${font.replace(/["\\]/g, '')}", Montserrat`;
+}
+
 const fill = (t: string, values: Record<string, string>) => t.replace(/\{\{(\w+)\}\}/g, (_m, k) => values[k] ?? '');
 
 /** Draw text so its inked area exactly fills the box (keeping proportions), centered. */
-function fitText(ctx: CanvasRenderingContext2D, text: string, weight: number, box: { x: number; y: number; w: number; h: number }, spacingEm = 0) {
+function fitText(ctx: CanvasRenderingContext2D, text: string, weight: number, box: { x: number; y: number; w: number; h: number }, spacingEm = 0, fam = 'Montserrat') {
   if (!text) return;
   const ref = 400;
-  ctx.font = `${weight} ${ref}px Montserrat`;
+  ctx.font = `${weight} ${ref}px ${fam}`;
   ctx.letterSpacing = `${spacingEm * ref}px`;
   const m = ctx.measureText(text);
   const inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
@@ -40,7 +66,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, weight: number, bo
   if (inkW <= 0 || inkH <= 0) return;
   const scale = Math.min(box.w / inkW, box.h / inkH);
   const size = ref * scale;
-  ctx.font = `${weight} ${size}px Montserrat`;
+  ctx.font = `${weight} ${size}px ${fam}`;
   ctx.letterSpacing = `${spacingEm * size}px`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -50,9 +76,9 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, weight: number, bo
 }
 
 /** Draw centered lines, scaled together so the block fills the box. */
-function fitLines(ctx: CanvasRenderingContext2D, lines: string[], weight: number, box: { x: number; y: number; w: number; h: number }, spacingEm: number, lineHeight: number) {
+function fitLines(ctx: CanvasRenderingContext2D, lines: string[], weight: number, box: { x: number; y: number; w: number; h: number }, spacingEm: number, lineHeight: number, fam = 'Montserrat') {
   const ref = 200;
-  ctx.font = `${weight} ${ref}px Montserrat`;
+  ctx.font = `${weight} ${ref}px ${fam}`;
   ctx.letterSpacing = `${spacingEm * ref}px`;
   const widths = lines.map((l) => ctx.measureText(l).width - spacingEm * ref);
   const cap = ctx.measureText('H').actualBoundingBoxAscent;
@@ -61,7 +87,7 @@ function fitLines(ctx: CanvasRenderingContext2D, lines: string[], weight: number
   const blockH = (lines.length - 1) * ref * lineHeight + cap + (hasDesc ? desc : 0);
   const scale = Math.min(box.w / Math.max(...widths), box.h / blockH);
   const size = ref * scale;
-  ctx.font = `${weight} ${size}px Montserrat`;
+  ctx.font = `${weight} ${size}px ${fam}`;
   ctx.letterSpacing = `${spacingEm * size}px`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -94,18 +120,24 @@ function drawCameras(ctx: CanvasRenderingContext2D, b: { x: number; y: number; w
   });
 }
 
+const borderDots = (t: Template, dpi: number) => Math.max(2, Math.round((t.borderIn ?? DEFAULT_BORDER_IN) * dpi));
+
 /** The part of the label that elements are laid out in, in dots, plus the full size. */
 export function safeArea(t: Template, border: boolean, dpi: number) {
   const W = Math.round((t.portrait ? t.tapeIn : t.lengthIn) * dpi);
   const H = Math.round((t.portrait ? t.lengthIn : t.tapeIn) * dpi);
-  const pad = border ? Math.round(0.125 * dpi) + Math.max(2, Math.round(0.035 * dpi)) : 0;
+  const pad = border ? Math.round(0.125 * dpi) + borderDots(t, dpi) : 0;
   return { x: pad, y: pad, w: W - 2 * pad, h: H - 2 * pad, W, H };
 }
 
 /** Draw one label and turn it into a print job, nudged by the printer's alignment settings. */
 export function renderJob(t: Template, o: Omit<RenderOptions, 'dpi'>, copies: number, s: PrinterSettings): PrintJob {
   const canvas = renderLabel(t, { ...o, dpi: s.dpi });
-  const label = toBitmap(canvas, t.tapeIn, t.lengthIn, Math.round(s.offsetXIn * s.dpi), Math.round(s.offsetYIn * s.dpi), t.portrait);
+  // this label's own correction, measured from a photo of a print, in reading directions
+  const fix = s.calibration?.[t.id] ?? { xIn: 0, yIn: 0 };
+  const across = s.offsetXIn + (t.portrait ? fix.xIn : -fix.yIn);
+  const along = s.offsetYIn + (t.portrait ? fix.yIn : fix.xIn);
+  const label = toBitmap(canvas, t.tapeIn, t.lengthIn, Math.round(across * s.dpi), Math.round(along * s.dpi), t.portrait);
   return { label, copies };
 }
 
@@ -128,7 +160,7 @@ export function renderLabel(t: Template, o: RenderOptions): HTMLCanvasElement {
 
   // Everything is laid out inside a safe area so nothing touches the border.
   const inset = o.border ? Math.round(0.125 * o.dpi) : 0;
-  const thick = Math.max(2, Math.round(0.035 * o.dpi));
+  const thick = borderDots(t, o.dpi);
   if (inset) {
     ctx.fillRect(inset, inset, W - 2 * inset, thick);
     ctx.fillRect(inset, H - inset - thick, W - 2 * inset, thick);
@@ -143,15 +175,15 @@ export function renderLabel(t: Template, o: RenderOptions): HTMLCanvasElement {
     ctx.fillStyle = ink;
     if (el.type === 'text') {
       if (el.knockout) ctx.fillStyle = ground;
-      fitText(ctx, fill(el.text, o.values).trim(), el.weight, b, el.letterSpacingEm ?? 0);
+      fitText(ctx, fill(el.text, o.values).trim(), el.weight, b, el.letterSpacingEm ?? 0, family(el.font));
     } else if (el.type === 'lines') {
-      fitLines(ctx, el.lines, el.weight, b, el.letterSpacingEm ?? 0, el.lineHeight);
+      fitLines(ctx, el.lines, el.weight, b, el.letterSpacingEm ?? 0, el.lineHeight, family(el.font));
     } else if (el.type === 'bar') {
       ctx.fillRect(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h));
     } else if (el.type === 'cameras') {
       drawCameras(ctx, b, el.numbers, ink, ground);
-    } else if (el.type === 'image') {
-      const img = images[el.src];
+    } else if (el.type === 'image' || el.type === 'photo') {
+      const img = el.type === 'photo' ? photos.get(el.data) : images[el.src];
       if (!img) continue;
       const s = Math.min(b.w / img.width, b.h / img.height);
       const w = img.width * s;
@@ -185,6 +217,21 @@ export function renderLabel(t: Template, o: RenderOptions): HTMLCanvasElement {
   }
   ctx.putImageData(img, 0, 0);
   return c;
+}
+
+/** Blank space, in inches, between each edge of a drawn label and the nearest printing on it. */
+export function inkMargins(canvas: HTMLCanvasElement, dpi: number, reversed: boolean) {
+  const { width: W, height: H } = canvas;
+  const d = canvas.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, W, H).data;
+  let x0 = W, x1 = -1, y0 = H, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const dark = d[(y * W + x) * 4] < 128;
+    if (dark === reversed) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return null;
+  const r = (v: number) => Math.round((v / dpi) * 1000) / 1000;
+  return { left: r(x0), right: r(W - 1 - x1), top: r(y0), bottom: r(H - 1 - y1) };
 }
 
 /**

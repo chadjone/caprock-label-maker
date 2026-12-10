@@ -1,6 +1,12 @@
-import type { Box, Element, Template } from './templates';
+import { IMAGE_NAMES, type Box, type Element, type Template } from './templates';
 
-const IMAGES = ['logo', 'electric', 'powerlines', 'level', 'nutbolt', 'south'];
+const IMAGES: string[] = IMAGE_NAMES;
+/** biggest dropped-in picture kept in a design, as text */
+export const MAX_PHOTO_CHARS = 1_500_000;
+const cleanFont = (v: unknown) => {
+  const f = (typeof v === 'string' ? v : '').replace(/[^\w .,&'()+-]/g, '').trim().slice(0, 80);
+  return f && f !== 'unit' ? f : undefined;
+};
 const WEIGHTS = [600, 700, 800, 900];
 const num = (v: unknown, lo: number, hi: number, fallback: number) => {
   const n = Number(v);
@@ -20,14 +26,16 @@ function cleanElement(e: any): Element | null {
   const letterSpacingEm = num(e?.letterSpacingEm, 0, 0.5, 0);
   switch (e?.type) {
     case 'text':
-      return { type: 'text', text: str(e.text, 200), weight, box, letterSpacingEm, knockout: !!e.knockout };
+      return { type: 'text', text: str(e.text, 200), weight, box, letterSpacingEm, knockout: !!e.knockout, ...(cleanFont(e.font) ? { font: cleanFont(e.font) } : {}) };
     case 'lines':
       return {
-        type: 'lines', weight, box, letterSpacingEm, lineHeight: num(e.lineHeight, 0.7, 3, 1.3),
+        type: 'lines', weight, box, letterSpacingEm, lineHeight: num(e.lineHeight, 0.7, 3, 1.3), ...(cleanFont(e.font) ? { font: cleanFont(e.font) } : {}),
         lines: (Array.isArray(e.lines) ? e.lines : []).slice(0, 40).map((l: unknown) => str(l, 200)),
       };
     case 'image':
       return IMAGES.includes(e.src) ? { type: 'image', src: e.src, box } : null;
+    case 'photo':
+      return typeof e.data === 'string' && e.data.startsWith('data:image/png;base64,') && e.data.length <= MAX_PHOTO_CHARS ? { type: 'photo', data: e.data, box } : null;
     case 'bar':
       return { type: 'bar', box };
     case 'cameras': {
@@ -63,6 +71,7 @@ export function cleanTemplate(t: any): Template | null {
     tape: t.tape === 'yellow' ? 'yellow' : 'white',
     inverted: !!t.inverted,
     border: !!t.border,
+    borderIn: Math.round(num(t.borderIn, 0.01, 0.5, 0.035) * 1000) / 1000,
     fields: usesUnit ? [{ key: 'unit', label: 'Unit number', placeholder: '100355' }] : [],
     elements,
   };
