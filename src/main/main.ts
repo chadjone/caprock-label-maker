@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { TEMPLATES } from '../shared/templates';
 import { buildBatch, buildTrim } from '../shared/tspl';
-import { adminChangePin, adminLock, adminStatus, adminUnlock, isUnlocked, setAiKey } from './admin';
+import { adminChangePin, adminLock, adminStatus, adminUnlock, isUnlocked } from './admin';
 import { askHelp, checkPhoto } from './ai';
 import type { HubSettings, LabelRequest, PaperLabel, PhotoCheckRequest, PrinterSettings, PrintJob, PrintResult, SystemPrinter } from '../shared/types';
 import { exportTemplate, importTemplate, loadCustom, saveCustom } from './custom';
@@ -186,7 +186,6 @@ ipcMain.handle('admin:status', () => adminStatus());
 ipcMain.handle('admin:unlock', (_e, pin: unknown) => adminUnlock(pin));
 ipcMain.handle('admin:lock', () => adminLock());
 ipcMain.handle('admin:pin', (_e, pin: unknown) => adminChangePin(pin));
-ipcMain.handle('admin:aikey', (_e, key: unknown) => setAiKey(key));
 ipcMain.handle('photo:tojpeg', (_e, file: unknown) => new Promise<Uint8Array | null>((resolve) => {
   if (process.platform !== 'darwin' || typeof file !== 'string' || !file || !fs.existsSync(file) || fs.statSync(file).size > 60 * 1024 * 1024) { resolve(null); return; }
   const out = path.join(os.tmpdir(), `caprock-photo-${Date.now()}.jpg`);
