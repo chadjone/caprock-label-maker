@@ -38,6 +38,8 @@ export interface HubContext {
 export const MAX_BODY = 64 * 1024;
 const MAX_LABELS = 60;
 const MAX_COPIES = 99;
+/** the most stickers one request may print, so a mistake or a bad request cannot run a whole roll */
+export const MAX_TOTAL = 600;
 const UNIT_RE = /^[A-Za-z0-9][A-Za-z0-9 ._\-/#]{0,23}$/;
 
 function sameKey(a: string, b: string): boolean {
@@ -167,6 +169,7 @@ export async function handleHub(req: HubRequest, ctx: HubContext): Promise<HubRe
     const parsed = parsePrintRequest(body, ctx.templates());
     if ('error' in parsed) return fail(400, parsed.error);
     const total = parsed.labels.reduce((n, l) => n + (l.copies ?? 1), 0);
+    if (total > MAX_TOTAL) return fail(400, `That is ${total} labels. One request can print at most ${MAX_TOTAL}.`);
     const r = await ctx.print(parsed.labels, parsed.unit ? `unit ${parsed.unit}` : `${total} label${total === 1 ? '' : 's'}`);
     return reply(r.ok ? 200 : 502, { ok: r.ok, message: r.message, printed: r.ok ? total : 0, labels: parsed.labels });
   }

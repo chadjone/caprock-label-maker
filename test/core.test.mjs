@@ -160,3 +160,11 @@ test('designs keep fonts, pictures and border thickness, and drop bad ones', () 
   assert.equal(t.elements[1].font, 'Arial Black x');
   assert.equal(t.elements[2].data, png);
 });
+
+test('hub: one request cannot print a whole roll', async () => {
+  printed.length = 0;
+  const labels = Array.from({ length: 10 }, () => ({ template: 'unit-4x12', copies: 99 }));
+  const r = await handleHub(req({ method: 'POST', path: '/v1/print', headers: key, body: JSON.stringify({ unit: '100120', labels }) }), ctx);
+  assert.equal(r.status, 400);
+  assert.equal(printed.length, 0);
+});
