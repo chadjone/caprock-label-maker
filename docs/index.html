@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Caprock Label Maker: download and how to use it</title>
+<link rel="icon" href="img/icon.png" />
+<style>
+  :root { --red: #cb2026; --ink: #141414; --bg: #f6f5f2; --card: #ffffff; --line: #dedbd4; --muted: #5f6368; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  header { background: var(--ink); color: #fff; padding: 22px 20px; }
+  header .in { max-width: 960px; margin: 0 auto; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  header img { height: 52px; }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: .08em; text-transform: uppercase; color: #fff; }
+  header p { margin: 2px 0 0; color: #c9c9c9; font-size: 14px; }
+  main { max-width: 960px; margin: 0 auto; padding: 26px 20px 80px; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 26px; }
+  nav a { font-size: 14px; font-weight: 700; color: var(--ink); text-decoration: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 14px; }
+  nav a:hover { border-color: var(--red); color: var(--red); }
+  h2 { font-size: 24px; margin: 44px 0 6px; padding-top: 10px; border-top: 4px solid var(--red); display: inline-block; }
+  h3 { font-size: 18px; margin: 26px 0 6px; }
+  p { margin: 8px 0; }
+  .lead { font-size: 18px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 16px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card h3 { margin-top: 0; }
+  .btn { display: inline-block; background: var(--red); color: #fff; font-weight: 800; text-decoration: none; border-radius: 8px; padding: 12px 18px; margin: 6px 0; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn.alt { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .small { font-size: 13px; color: var(--muted); }
+  ol, ul { padding-left: 24px; }
+  li { margin: 6px 0; }
+  figure { margin: 16px 0; }
+  figure img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .note { background: #fff7e0; border: 1px solid #ecd58a; border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
+  b.k { background: #ececec; border: 1px solid #d2d2d2; border-radius: 5px; padding: 0 6px; font-weight: 700; white-space: nowrap; }
+  footer { max-width: 960px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="in">
+    <img src="img/logo.png" alt="Caprock Rentals" />
+    <div>
+      <h1>Label Maker</h1>
+      <p>Download it, install it, and print your first label.</p>
+    </div>
+  </div>
+</header>
+<main>
+  <nav>
+    <a href="#download">Download</a>
+    <a href="#install-windows">Install on Windows</a>
+    <a href="#install-mac">Install on a Mac</a>
+    <a href="#print">Print a label</a>
+    <a href="#batch">Print a batch</a>
+    <a href="#safety">Safety labels</a>
+    <a href="#check">Fix an off-center label</a>
+    <a href="#design">Make your own label</a>
+    <a href="#help">Get help</a>
+  </nav>
+
+  <p class="lead">The Caprock Label Maker is a program on your computer that prints our unit number labels and safety labels on the label printer in the office. You pick a label, type the unit number, and click Print.</p>
+  <div class="note"><strong>It only prints from the office.</strong> Your computer has to be on the office network, the same one the label printer is on.</div>
+
+  <h2 id="download">1. Download</h2>
+  <p>Pick the button for your computer. <span id="ver" class="small"></span></p>
+  <div class="cards">
+    <div class="card">
+      <h3>Windows PC</h3>
+      <a class="btn" id="dl-win" href="https://github.com/chadjone/caprock-label-maker/releases/latest">Download for Windows</a>
+      <p class="small">Most of the team uses this one.</p>
+    </div>
+    <div class="card">
+      <h3>Mac</h3>
+      <a class="btn" id="dl-mac-arm" href="https://github.com/chadjone/caprock-label-maker/releases/latest">Download for Mac (Apple chip)</a><br />
+      <a class="btn alt" id="dl-mac-intel" href="https://github.com/chadjone/caprock-label-maker/releases/latest">Download for Mac (Intel)</a>
+      <p class="small">Not sure which? Click the Apple menu at the top left, then About This Mac. "Chip: Apple M1" (or M2, M3, M4) means Apple chip. "Processor: Intel" means Intel.</p>
+    </div>
+  </div>
+  <p class="small">If a button opens a page with a list of files instead of downloading: on Windows pick the file that ends in <b class="k">.exe</b>. On a Mac pick the file that ends in <b class="k">arm64.dmg</b> (Apple chip) or the other <b class="k">.dmg</b> (Intel).</p>
+
+  <h2 id="install-windows">2. Install on Windows</h2>
+  <ol>
+    <li>Open your <strong>Downloads</strong> folder and double-click <strong>Caprock-Label-Maker-Setup</strong>.</li>
+    <li>A blue box may pop up that says <strong>Windows protected your PC</strong>. This is normal for a program made in-house. Click <b class="k">More info</b>, then click <b class="k">Run anyway</b>.</li>
+    <li>The installer runs by itself and the Label Maker opens. It also puts a <strong>Caprock Label Maker</strong> icon on your desktop and in the Start menu.</li>
+    <li>If Windows asks whether to allow the app on your network, click <b class="k">Allow</b>. That is how it reaches the printer.</li>
+  </ol>
+
+  <h2 id="install-mac">3. Install on a Mac</h2>
+  <ol>
+    <li>Open your <strong>Downloads</strong> folder and double-click the file that starts with <strong>Caprock-Label-Maker</strong>.</li>
+    <li>A small window opens. Drag the <strong>Caprock Label Maker</strong> icon onto the <strong>Applications</strong> folder in that window.</li>
+    <li>Open <strong>Applications</strong> and double-click <strong>Caprock Label Maker</strong>. If it asks "Are you sure you want to open it?", click <b class="k">Open</b>.</li>
+    <li>The first time, the Mac asks to let it find devices on your local network. Click <b class="k">Allow</b>. That is how it reaches the printer.</li>
+  </ol>
+
+  <h2 id="print">4. Print a unit number label</h2>
+  <ol>
+    <li>Look at the top of the window. It should say <strong>Printer ready</strong> in green. If it is red, see <a href="#help">Get help</a>.</li>
+    <li>On the left, click <strong>Unit number, large</strong> (4 inch tape: trailers, skids, masts, light towers) or <strong>Unit number, small</strong> (2 inch tape: pole cameras, solar battery).</li>
+    <li>Type the unit number in the big box on the right.</li>
+    <li>Look at the picture in the middle. That is exactly what will print.</li>
+    <li>Set <strong>Copies</strong> if you need more than one, then click the red <b class="k">PRINT</b> button.</li>
+  </ol>
+  <figure><img src="img/unit-4x12.png" alt="The Label Maker with a unit number label ready to print" /><figcaption>Pick the label on the left, type the number on the right, click Print.</figcaption></figure>
+  <p>Above the picture you can switch between <strong>White tape</strong> and <strong>Yellow tape</strong> to match what is loaded in the printer, and between black lettering and a black background. Untick <strong>Border</strong> and the label prints edge to edge.</p>
+  <p class="small">The first label after you open the program is preceded by a small blank piece that gets cut off. That is on purpose. It makes both ends of your label come out even.</p>
+
+  <h2 id="batch">5. Print many unit numbers at once</h2>
+  <ol>
+    <li>Click a unit number label on the left.</li>
+    <li>In <strong>Print a batch</strong>, type or paste one unit number per line. You can also click <b class="k">Import CSV</b> and pick a sheet saved as CSV.</li>
+    <li>Click <b class="k">Print batch</b>. It tells you how many labels and how much tape, and asks you to click once more to confirm.</li>
+  </ol>
+  <figure><img src="img/batch.png" alt="Batch printing three unit numbers" /></figure>
+
+  <h2 id="safety">6. Safety and information labels</h2>
+  <ol>
+    <li>On the left, open <strong>Safety</strong> or <strong>Information</strong> and click the label you need.</li>
+    <li>Warnings go on yellow tape. Make sure yellow tape is in the printer.</li>
+    <li>Click <b class="k">PRINT</b>.</li>
+  </ol>
+  <figure><img src="img/warning-electrical.png" alt="An electrical warning label" /></figure>
+  <p>Click a group name on the left (Unit numbers, Safety, Information, My labels) to roll it up or open it again.</p>
+  <figure><img src="img/groups.png" alt="Label groups rolled up" /></figure>
+
+  <h2 id="check">7. A label came out off-center</h2>
+  <p>If a label prints with more blank space on one side than the other, you can fix that one label from a photo.</p>
+  <ol>
+    <li>Select the label on the left and print one.</li>
+    <li>Lay it flat, the right way up, with a ruler or tape measure next to it.</li>
+    <li>Take a photo from straight above with the whole label and the ruler in it, and get the photo onto your computer.</li>
+    <li>Click <b class="k">Check a print</b> at the top, then <b class="k">Choose a photo</b>.</li>
+    <li>Claude measures the blank space on each side and shows what it found.</li>
+    <li>Click <b class="k">Fix this label</b>. From then on that label prints moved over by that amount. Print one more to check.</li>
+  </ol>
+  <figure><img src="img/check.png" alt="Check a print showing the measured blank space and the fix" /></figure>
+
+  <h2 id="design">8. Make your own label</h2>
+  <ol>
+    <li>Click <b class="k">+ New label</b> at the bottom left. Or select any label and click <strong>Make my own version</strong> to start from it.</li>
+    <li>On the right, give it a name and choose the tape width and length.</li>
+    <li>Under <strong>Add</strong>, put on text, a unit number, a paragraph, a black bar, a Caprock logo, or your own picture. You can also drag a picture from your computer onto the label.</li>
+    <li>Drag a piece to move it. Drag its red corner to resize it. The dashed blue lines mark the center of the label, and a piece snaps into line with the center and with the other pieces.</li>
+    <li>Click a piece of text to choose its <strong>Font</strong>. The two Caprock fonts are at the top of the list.</li>
+    <li>Click <b class="k">Save label</b>. It shows up under <strong>My labels</strong>.</li>
+  </ol>
+  <figure><img src="img/designer.png" alt="The label designer" /></figure>
+  <p>To give a design to someone else, select it, click <strong>Save design to a file</strong>, and send them the file. They click <strong>Open design</strong> at the bottom left.</p>
+
+  <h2 id="help">9. Get help</h2>
+  <p>Click in the <strong>Search help or ask a question</strong> box at the top of the program. Type a few words, like "off center" or "batch", and the matching how-to opens. You can also click <b class="k">Ask Claude this question</b> for an answer in plain words.</p>
+  <figure><img src="img/help.png" alt="The help box" /></figure>
+  <h3>The printer shows red, "not reachable"</h3>
+  <ul>
+    <li>Make sure the label printer is switched on.</li>
+    <li>Make sure your computer is on the office network. It will not work from home.</li>
+    <li>Click the red pill at the top to check again.</li>
+    <li>On a Mac: System Settings, Privacy and Security, Local Network, and turn on Caprock Label Maker.</li>
+    <li>Still red? Ask Chad.</li>
+  </ul>
+  <h3>Updates</h3>
+  <p>The program updates itself. When a new version is ready, a <b class="k">Restart to update</b> button appears at the bottom left. Click it.</p>
+  <h3>Cavvy connection</h3>
+  <p>Under the three dots at the top right there is a <strong>Cavvy connection</strong> setting with an admin lock on it. It is for Chad. Please leave it alone, because changing it can stop Cavvy from printing labels.</p>
+  <figure><img src="img/menu.png" alt="The three-dot menu" /></figure>
+</main>
+<footer>Caprock Rentals. For Caprock staff.</footer>
+<script>
+  // Point the buttons straight at the newest installer files. If this cannot run, the buttons still open the download page.
+  fetch('https://api.github.com/repos/chadjone/caprock-label-maker/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (rel) {
+      if (!rel || !rel.assets) return;
+      var find = function (re) { var a = rel.assets.filter(function (x) { return re.test(x.name); })[0]; return a ? a.browser_download_url : null; };
+      var set = function (id, url) { if (url) document.getElementById(id).href = url; };
+      set('dl-win', find(/Setup.*\.exe$/));
+      set('dl-mac-arm', find(/arm64\.dmg$/));
+      set('dl-mac-intel', find(/^(?!.*arm64).*\.dmg$/));
+      document.getElementById('ver').textContent = 'Newest version: ' + String(rel.tag_name || '').replace(/^v/, '') + '.';
+    })
+    .catch(function () {});
+</script>
+</body>
+</html>
