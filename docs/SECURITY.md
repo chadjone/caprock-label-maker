@@ -64,19 +64,24 @@ gets a label designer that looks for a printer on their own network.
   computer. It is kept encrypted by the operating system on that computer and is
   never sent anywhere but to Anthropic. After the switch, remove that key box
   and the saved keys (`admin.json`: `aiKey`, `aiKeyPlain`).
-- What this review asks of the Cavvy door (sent to the thread building it on
-  2026-12-10; item 4 needs Chad's OK; Cavvy's own records are the source of
-  truth for what was built):
-  1. It does two jobs only. The instructions to Claude and the help text live on
-     the server. The app sends a photo and label measurements, or a short
-     question. It never sends instructions.
-  2. Hard limits: photo size, question length, answers per day, and its **own
-     monthly dollar limit**, separate from Cavvy's, so that misuse of this door
-     can never switch off Cavvy's own AI features.
-  3. It loads no Cavvy sign-in, session or customer data, stores no photo, and
-     never returns the key or a raw error.
-  4. A shared code that is not in this public project (typed into each computer
-     once by an admin) so that a stranger with the public app cannot use it.
+- The Cavvy door as built on 2026-12-10 (Caprock-Quote-Tool pull request 19; not
+  live until Chad merges and deploys it). Cavvy's own records are the source of
+  truth:
+  1. Two jobs only: photo check and ask a question. The instructions to Claude
+     and the help text are on the server. A question is cut at 600 letters, and
+     help text or instructions sent by a caller are ignored.
+  2. Limits: 60 photo checks and 200 questions a day, a photo under about 6 MB
+     that must be a real JPEG, and the Label Maker's **own $15 a month limit**,
+     checked before Cavvy's shared limit, so misuse of this door cannot switch
+     off Cavvy's own AI features. Cavvy's count prices each call a little low for
+     the model this door uses, so the hard stop for real money is the spending
+     limit set in the Anthropic console.
+  3. It loads no Cavvy sign-in or customer data, stores no photo, logs nothing
+     typed, and takes no model or answer length from the caller.
+  4. **Not built: a shared team code.** The header the app sends is a plain
+     name, not a secret, so a stranger with the public app can use the door up
+     to the limits above. A code typed once into each computer by an admin would
+     close that. It is Chad's decision (asked 2026-12-10).
 
 ## Rules for anyone changing the app
 
