@@ -1,7 +1,7 @@
 {
   "name": "caprock-label-maker",
   "productName": "Caprock Label Maker",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Label designer and printer for the Caprock Rentals LabelTac Pro X",
   "author": "Caprock Rentals",
   "private": true,

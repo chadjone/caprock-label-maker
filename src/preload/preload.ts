@@ -22,6 +22,8 @@ const api: Api = {
   importTemplate: () => ipcRenderer.invoke('custom:import'),
 
   trimTape: (tapeIn) => ipcRenderer.invoke('printer:trim', tapeIn),
+  listPrinters: () => ipcRenderer.invoke('printer:list'),
+  printPaper: (printer, labels) => ipcRenderer.invoke('printer:paper', printer, labels),
   adminStatus: () => ipcRenderer.invoke('admin:status'),
   adminUnlock: (pin) => ipcRenderer.invoke('admin:unlock', pin),
   adminLock: () => ipcRenderer.invoke('admin:lock'),

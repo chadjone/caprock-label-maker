@@ -20,13 +20,16 @@
           </div>
         </div>
       </div>
-      <button id="status" class="pill" title="Click to check the printer">Printer: not checked</button>
+      <div class="menu-box">
+        <button id="status" class="pill" title="Click to choose the printer" aria-haspopup="true" aria-expanded="false">Printer: not checked</button>
+        <div id="printer-menu" class="menu wide" hidden></div>
+      </div>
+      <button id="trim-tape" class="btn ghost" title="Feed a little tape and cut it off, for a clean edge">Trim tape end</button>
       <button id="open-check" class="btn ghost" title="A print came out off-center? Check it with a photo.">Check a print</button>
-      <button id="open-settings" class="btn ghost">Printer settings</button>
       <div class="menu-box">
         <button id="open-menu" class="dots" aria-label="More" aria-haspopup="true" aria-expanded="false" title="More"><span></span><span></span><span></span></button>
         <div id="menu" class="menu" hidden>
-          <button id="menu-trim">Trim the tape end</button>
+          <button id="open-settings">Printer settings</button>
           <button id="menu-help">Help</button>
           <button id="open-hub">Cavvy connection <span class="tag">admin</span></button>
         </div>

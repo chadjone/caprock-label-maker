@@ -18,6 +18,8 @@ export interface PrinterSettings {
   continuous: boolean;
   gapIn: number;
   cut: CutMode;
+  /** which printer Print goes to: '' = the LabelTac label printer, otherwise the name of a printer installed on this computer (prints on paper) */
+  target: string;
   /** feed a little tape and cut it off before the first print after the app opens, so that label has even ends */
   trimFirst: boolean;
   /** how much tape that first trim feeds, inches */
@@ -37,6 +39,7 @@ export const DEFAULT_SETTINGS: PrinterSettings = {
   continuous: true,
   gapIn: 0.125,
   cut: 'each',
+  target: '',
   trimFirst: true,
   trimIn: 0.5,
   calibration: {},
@@ -83,6 +86,10 @@ export interface Api {
   importTemplate(): Promise<Template | string>;
 
   trimTape(tapeIn: number): Promise<PrintResult>;
+  /** the printers installed on this computer */
+  listPrinters(): Promise<SystemPrinter[]>;
+  /** print label pictures at true size on a paper printer */
+  printPaper(printer: string, labels: PaperLabel[]): Promise<PrintResult>;
 
   adminStatus(): Promise<AdminStatus>;
   /** first time: makes the PIN. After that: checks it. Opens the admin area until adminLock. */
@@ -133,6 +140,11 @@ export interface HubStatus {
   running: boolean;
   error: string;
 }
+
+export interface SystemPrinter { name: string; displayName: string; isDefault: boolean }
+
+/** One label as a picture, with its real size as you read it. */
+export interface PaperLabel { png: string; widthIn: number; heightIn: number; copies: number; caption: string }
 
 // ---------- admin, Claude ----------
 

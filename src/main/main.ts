@@ -7,7 +7,7 @@ import { TEMPLATES } from '../shared/templates';
 import { buildBatch, buildTrim } from '../shared/tspl';
 import { adminChangePin, adminLock, adminStatus, adminUnlock, isUnlocked, setAiKey } from './admin';
 import { askHelp, checkPhoto } from './ai';
-import type { HubSettings, LabelRequest, PhotoCheckRequest, PrinterSettings, PrintJob, PrintResult } from '../shared/types';
+import type { HubSettings, LabelRequest, PaperLabel, PhotoCheckRequest, PrinterSettings, PrintJob, PrintResult, SystemPrinter } from '../shared/types';
 import { exportTemplate, importTemplate, loadCustom, saveCustom } from './custom';
 import { applyHub, hubStatus, loadHub, newKey, saveHub } from './hub';
 import { sendJobs, testConnection } from './printer';
@@ -121,6 +121,60 @@ function trimNow(tapeIn: number): Promise<PrintResult> {
   return p;
 }
 ipcMain.handle('printer:trim', (_e, tapeIn: number) => trimNow(tapeIn));
+
+// ---------- paper printers ----------
+ipcMain.handle('printer:list', async (e): Promise<SystemPrinter[]> => {
+  try {
+    const list = await e.sender.getPrintersAsync();
+    return list.map((p) => ({ name: p.name, displayName: p.displayName || p.name, isDefault: !!(p as { isDefault?: boolean }).isDefault }));
+  } catch {
+    return [];
+  }
+});
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+/**
+ * Print labels on an ordinary printer, on letter paper, at their real size.
+ * A label too long for the page is shrunk to fit and says so underneath.
+ */
+async function printPaper(printer: unknown, labels: unknown): Promise<PrintResult> {
+  if (typeof printer !== 'string' || !printer) return { ok: false, message: 'Choose a printer first.' };
+  const list = (Array.isArray(labels) ? labels : []).filter((l): l is PaperLabel =>
+    !!l && typeof l.png === 'string' && l.png.startsWith('data:image/png;base64,') && l.widthIn > 0 && l.heightIn > 0).slice(0, 400);
+  if (!list.length) return { ok: false, message: 'Nothing to print.' };
+  const landscape = list.some((l) => l.widthIn > 7.5);
+  const maxW = landscape ? 10 : 7.5;
+  const maxH = landscape ? 7 : 9.5;
+  const blocks: string[] = [];
+  for (const l of list) {
+    const scale = Math.min(1, maxW / l.widthIn, maxH / l.heightIn);
+    const note = `${esc(String(l.caption).slice(0, 80))} · ${l.widthIn}" x ${l.heightIn}"${scale < 1 ? ` · shown at ${Math.round(scale * 100)}% to fit the page` : ' · actual size'}`;
+    for (let i = 0; i < Math.max(1, Math.min(99, Math.round(l.copies))); i++) {
+      blocks.push(`<div class="l"><img src="${l.png}" style="width:${(l.widthIn * scale).toFixed(3)}in;height:${(l.heightIn * scale).toFixed(3)}in" /><p>${note}</p></div>`);
+    }
+  }
+  const html = `<!doctype html><meta charset="utf-8"><style>@page{size:letter ${landscape ? 'landscape' : 'portrait'};margin:0.4in}body{margin:0;font:9pt Helvetica,Arial,sans-serif;color:#000}.l{break-inside:avoid;margin:0 0 0.25in}.l img{display:block;outline:0.5pt dashed #999}.l p{margin:3pt 0 0;color:#444}</style>${blocks.join('')}`;
+  const dir = selftestDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'caprock-paper-'));
+  const file = path.join(dir, 'paper.html');
+  fs.writeFileSync(file, html);
+  if (selftestDir) return { ok: true, message: `selftest wrote paper.html with ${blocks.length} label(s)` };
+  const win = new BrowserWindow({ show: false, webPreferences: { javascript: false } });
+  try {
+    await win.loadFile(file);
+    return await new Promise<PrintResult>((resolve) => {
+      win.webContents.print({ silent: true, deviceName: printer, printBackground: true, landscape, pageSize: 'Letter', margins: { marginType: 'none' } }, (ok, reason) => {
+        resolve(ok ? { ok: true, message: `Sent ${blocks.length} label${blocks.length === 1 ? '' : 's'} to ${printer}.` } : { ok: false, message: `${printer} did not take the job (${reason || 'unknown reason'}). Check it is on and shows in this computer's printers.` });
+      });
+    });
+  } catch (e) {
+    return { ok: false, message: `Could not print: ${(e as Error).message}` };
+  } finally {
+    if (!win.isDestroyed()) win.destroy();
+    fs.rm(dir, { recursive: true, force: true }, () => undefined);
+  }
+}
+ipcMain.handle('printer:paper', (_e, printer: unknown, labels: unknown) => printPaper(printer, labels));
 
 // The Cavvy key and settings are only handed out and changed while the admin area is open.
 const hubForWindow = () => { const h = hubStatus(); return isUnlocked() ? h : { ...h, settings: { ...h.settings, key: '' } }; };

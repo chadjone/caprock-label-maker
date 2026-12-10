@@ -172,3 +172,10 @@ input[type=password], input[type=search] { width: 100%; background: #12151a; col
 .plan { font-weight: 800; }
 dialog h2 + .hint { margin-top: -6px; }
 .menu button { white-space: nowrap; }
+
+.menu.wide { min-width: 320px; }
+.menu .sep { height: 1px; background: var(--line); margin: 6px 4px; }
+.menu .cap { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 6px 12px 2px; }
+.menu button[aria-checked="true"]::after { content: '✓'; color: var(--ok); font-weight: 800; }
+.menu button small { color: var(--muted); font-weight: 600; }
+.pill::after { content: ' ▾'; font-size: 10px; }
