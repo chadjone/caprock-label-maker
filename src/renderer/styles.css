@@ -39,10 +39,10 @@ p { margin: 0; }
 .stage { padding: 22px 28px; display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow: auto; }
 .stage-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .stage-head p { color: var(--muted); font-size: 13px; }
-.tape-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 220px; padding: 26px; border-radius: 14px;
+.tape-wrap { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 220px; overflow: hidden; padding: 26px; border-radius: 14px;
   background: repeating-linear-gradient(45deg, #1a1e24 0 14px, #171a20 14px 28px); border: 1px solid var(--line); }
-.tape { max-width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,.55); border-radius: 3px; overflow: hidden; line-height: 0; }
-.tape canvas { display: block; max-width: 100%; height: auto; }
+.tape { flex: none; box-shadow: 0 10px 30px rgba(0,0,0,.55); border-radius: 3px; overflow: hidden; line-height: 0; }
+.tape canvas { display: block; }
 
 .card { background: var(--card); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
@@ -87,7 +87,6 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .grid label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
 
 .segs { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
-.tape canvas.tall { max-height: calc(100vh - 340px); width: auto; }
 
 /* ---------- designer, hub, updates ---------- */
 [hidden] { display: none !important; }
@@ -117,4 +116,3 @@ details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-
 .ok-text { color: var(--ok); } .bad-text { color: var(--bad); }
 #open-hub.on { border-color: var(--ok); color: var(--ok); }
 .template-list.locked, #template-list.locked { opacity: .45; pointer-events: none; }
-.tape canvas.tall { max-height: calc(100vh - 360px); width: auto; }

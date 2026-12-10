@@ -50,13 +50,26 @@ function refresh(quick = false) {
     d[i] = r * k; d[i + 1] = g * k; d[i + 2] = b * k;
   }
   ctx.putImageData(img, 0, 0);
+  fitPreview();
   if (designing()) {
-    preview.classList.toggle('tall', !!currentDraft().portrait);
     layoutOverlay();
     return;
   }
   $('print').toggleAttribute('disabled', busy || !fieldsFilled());
   updateBatch();
+}
+
+/** Size the preview so the whole label always fits inside its area, whatever its shape. */
+function fitPreview() {
+  const preview = $<HTMLCanvasElement>('preview');
+  const wrap = $('tape').parentElement!;
+  const cs = getComputedStyle(wrap);
+  const availW = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const availH = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  if (availW <= 0 || availH <= 0 || !preview.width || !preview.height) return;
+  const s = Math.min(availW / preview.width, availH / preview.height);
+  preview.style.width = `${Math.floor(preview.width * s)}px`;
+  preview.style.height = `${Math.floor(preview.height * s)}px`;
 }
 
 const fieldsFilled = () => template.fields.every((f) => (values[f.key] ?? '').trim() !== '');
@@ -97,7 +110,6 @@ function selectTemplate(t: Template) {
   }
   $('batch-card').style.display = t.fields.length ? '' : 'none';
   $('print-title').textContent = t.fields.length ? 'Print one' : 'Print';
-  $('preview').classList.toggle('tall', !!t.portrait);
   syncTape();
   refresh();
   (host.querySelector('input') as HTMLInputElement | null)?.focus();
@@ -456,6 +468,8 @@ async function start() {
   window.caprock.onUpdate(showUpdate);
   $('update-check').addEventListener('click', async () => showUpdate(await window.caprock.checkUpdate()));
   $('update-install').addEventListener('click', () => void window.caprock.installUpdate());
+
+  new ResizeObserver(() => fitPreview()).observe($('tape').parentElement!);
 
   values.unit = '';
   selectTemplate(TEMPLATES[0]);
