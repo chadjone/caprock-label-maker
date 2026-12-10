@@ -21,6 +21,21 @@ version in `package.json`, and publish a release. Every installed copy updates i
 A design made in the app can be turned into a built-in: save it to a file from the
 app and copy its `template` into that list (give it a plain id and a group).
 
+## Spec data comes from Caprock Specs
+
+Caprock Specs (github.com/chadjone/caprock-specs) is the one place a spec or the company's
+contact details are written. Its full build writes `data/specs.json`; this app keeps a copy
+in `src/shared/specs.json` (never edit it by hand). The phone / email / website in the
+contact line on every unit number label come from it. After a change in Caprock Specs:
+
+```
+node scripts/sync-specs.mjs   # copies ../Caprock Specs/data/specs.json in
+npm test                      # fails if the copy and Caprock Specs differ
+```
+
+then bump the version and publish a release. The equipment list below (picked by the last
+two digits of a unit number) is fleet data, not a spec, so it stays here.
+
 ## Which labels go on which equipment
 
 `src/shared/labelsets.ts` lists, for each kind of equipment (picked by the last two

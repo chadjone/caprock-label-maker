@@ -78,3 +78,10 @@ page copies) in the same pull request.
   before starting, keep pull requests small, and say in the thread what you changed.
 - Mac builds are signed and notarized on Chad's Mac (Developer ID, Team J38MRBUYJD,
   notary profile `caprock-notary`). Never ask for passwords or keys in chat.
+
+## Spec data comes from Caprock Specs (2026-12-10)
+
+The contact line on every label (phone / email / website) is read from
+`src/shared/specs.json`, a copy of Caprock Specs' `data/specs.json`. Never edit that
+copy or type the contact line in by hand: change it in Caprock Specs, then run
+`node scripts/sync-specs.mjs` here. The file holds only public facts (no prices).

@@ -161,6 +161,24 @@ test('designs keep fonts, pictures and border thickness, and drop bad ones', () 
   assert.equal(t.elements[2].data, png);
 });
 
+// Caprock Specs is the one source of truth (2026-12-10): the contact line comes from src/shared/specs.json
+import { CONTACT_LINE, contactLine } from '../dist/shared/templates.mjs';
+import { readFileSync, existsSync } from 'node:fs';
+test('the contact line comes from Caprock Specs and keeps the label layout', () => {
+  const specs = JSON.parse(readFileSync(new URL('../src/shared/specs.json', import.meta.url), 'utf8'));
+  assert.match(specs._note, /export_data\.py/, 'src/shared/specs.json must be the file Caprock Specs generates');
+  assert.equal(CONTACT_LINE, contactLine(specs.company));
+  assert.equal(contactLine({ phone: '(830) 360-9901', email: 'sales@caprock-rentals.com', website: 'caprock-rentals.com' }),
+    'PH: (830) 360-9901  |  SALES@CAPROCK-RENTALS.COM | WWW.CAPROCK-RENTALS.COM');
+  const unit = TEMPLATES.find((t) => t.id === 'unit-4x12');
+  assert.ok(unit.elements.some((e) => e.text === CONTACT_LINE));
+});
+test('the copy of Caprock Specs data matches Caprock Specs (when it sits next to this folder)', (t) => {
+  const sib = ['Caprock Specs', 'caprock-specs'].map((n) => new URL(`../../${n}/data/specs.json`, import.meta.url)).find((u) => existsSync(u));
+  if (!sib) return t.skip('Caprock Specs is not next to this folder');
+  assert.equal(readFileSync(new URL('../src/shared/specs.json', import.meta.url), 'utf8'), readFileSync(sib, 'utf8'),
+    'run node scripts/sync-specs.mjs');
+});
 test('hub: one request cannot print a whole roll', async () => {
   printed.length = 0;
   const labels = Array.from({ length: 10 }, () => ({ template: 'unit-4x12', copies: 99 }));
