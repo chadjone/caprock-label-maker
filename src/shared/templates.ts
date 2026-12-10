@@ -62,6 +62,14 @@ const WARN_SPACING = 0.1;
 
 const unitField = [{ key: 'unit', label: 'Unit number', placeholder: '100355' }];
 
+/** Shop labels in the Miscellaneous group: id, big title, NEW or RENTAL. */
+const MISC_CORDS: [string, string, 'NEW' | 'RENTAL'][] = [
+  ['cords-short-new', 'Short Extension Cords', 'NEW'],
+  ['cords-short-rental', 'Short Extension Cords', 'RENTAL'],
+  ['cords-100-new', "100' Extension Cords", 'NEW'],
+  ['cords-100-rental', "100' Extension Cords", 'RENTAL'],
+];
+
 /**
  * Built-in templates. These ship inside the app; adding one here and
  * releasing an update is how the whole team gets a new label.
@@ -227,4 +235,27 @@ export const TEMPLATES: Template[] = [
       { type: 'image', src: 'logo', box: { x: 0.29, y: 0.847, w: 0.403, h: 0.068 } },
     ],
   })),
+  ...MISC_CORDS.map(([id, title, kind]): Template => {
+    const rental = kind === 'RENTAL';
+    return {
+      id,
+      name: `${title}, ${kind.toLowerCase()}`,
+      group: 'Miscellaneous',
+      description: '4" x 12" · shelf and bin label',
+      tapeIn: 4,
+      lengthIn: 12,
+      tape: 'white',
+      inverted: false,
+      border: true,
+      fields: [],
+      elements: [
+        { type: 'text', text: title, weight: 900, box: { x: 0.0625, y: 0.085, w: 0.874, h: 0.215 }, letterSpacingEm: SPACING },
+        // NEW or RENTAL with a line under it, as on the Canva artwork
+        { type: 'text', text: kind, weight: 900, box: rental ? { x: 0.3405, y: 0.4303, w: 0.3235, h: 0.1529 } : { x: 0.404, y: 0.4303, w: 0.1955, h: 0.1529 } },
+        { type: 'bar', box: rental ? { x: 0.3555, y: 0.5967, w: 0.293, h: 0.0195 } : { x: 0.409, y: 0.5967, w: 0.186, h: 0.0195 } },
+        { type: 'text', text: CONTACT_LINE, weight: 600, box: { x: 0.152, y: 0.699, w: 0.691, h: 0.042 } },
+        { type: 'image', src: 'logo', box: { x: 0.325, y: 0.762, w: 0.336, h: 0.177 } },
+      ],
+    };
+  }),
 ];
