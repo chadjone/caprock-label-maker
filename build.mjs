@@ -8,7 +8,7 @@ await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main.
 await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload.js', platform: 'node', format: 'cjs', external: ['electron'] });
 await build({ ...common, entryPoints: ['src/renderer/app.ts'], outfile: 'dist/renderer.js', platform: 'browser', format: 'iife' });
 // pure modules, also built standalone so the unit tests can import them
-await build({ ...common, entryPoints: ['src/shared/tspl.ts', 'src/shared/batch.ts', 'src/shared/hubapi.ts', 'src/shared/labelsets.ts', 'src/shared/validate.ts', 'src/shared/templates.ts'], outdir: 'dist/shared', platform: 'node', format: 'esm', outExtension: { '.js': '.mjs' } });
+await build({ ...common, entryPoints: ['src/shared/sheet.ts', 'src/shared/tspl.ts', 'src/shared/batch.ts', 'src/shared/hubapi.ts', 'src/shared/labelsets.ts', 'src/shared/validate.ts', 'src/shared/templates.ts'], outdir: 'dist/shared', platform: 'node', format: 'esm', outExtension: { '.js': '.mjs' } });
 cpSync('src/renderer/index.html', 'dist/index.html');
 cpSync('src/renderer/styles.css', 'dist/styles.css');
 cpSync('assets/logo.png', 'dist/logo.png');

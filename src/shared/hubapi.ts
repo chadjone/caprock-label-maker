@@ -61,6 +61,9 @@ function corsHeaders(origin: string | undefined, allowed: boolean): Record<strin
   };
 }
 
+/** Cavvy prints on the label printer only: cards made for a paper printer are not offered to it. */
+const tapeLabels = (list: Template[]) => list.filter((t) => !t.paper);
+
 const describe = (t: Template) => ({
   id: t.id,
   name: t.name,
@@ -151,7 +154,7 @@ export async function handleHub(req: HubRequest, ctx: HubContext): Promise<HubRe
     return reply(200, { ok: true, app: 'Caprock Label Maker', version: ctx.version, printer: { ready: p.ok, message: p.message } });
   }
   if (req.method === 'GET' && req.path === '/v1/templates') {
-    return reply(200, { ok: true, templates: ctx.templates().map(describe), equipment: EQUIPMENT_TYPES });
+    return reply(200, { ok: true, templates: tapeLabels(ctx.templates()).map(describe), equipment: EQUIPMENT_TYPES });
   }
   if (req.method === 'GET' && req.path === '/v1/label-set') {
     const unit = (req.query.unit ?? '').trim().toUpperCase();
@@ -166,7 +169,7 @@ export async function handleHub(req: HubRequest, ctx: HubContext): Promise<HubRe
     } catch {
       return fail(400, 'The request is not valid JSON.');
     }
-    const parsed = parsePrintRequest(body, ctx.templates());
+    const parsed = parsePrintRequest(body, tapeLabels(ctx.templates()));
     if ('error' in parsed) return fail(400, parsed.error);
     const total = parsed.labels.reduce((n, l) => n + (l.copies ?? 1), 0);
     if (total > MAX_TOTAL) return fail(400, `That is ${total} labels. One request can print at most ${MAX_TOTAL}.`);

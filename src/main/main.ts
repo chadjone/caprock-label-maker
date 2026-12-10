@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { sheetHtml, type SheetCard } from '../shared/sheet';
 import { TEMPLATES } from '../shared/templates';
 import { buildBatch, buildTrim } from '../shared/tspl';
 import { adminChangePin, adminLock, adminStatus, adminUnlock, isUnlocked } from './admin';
@@ -143,6 +144,7 @@ async function printPaper(printer: unknown, labels: unknown): Promise<PrintResul
   const list = (Array.isArray(labels) ? labels : []).filter((l): l is PaperLabel =>
     !!l && typeof l.png === 'string' && l.png.startsWith('data:image/png;base64,') && l.widthIn > 0 && l.heightIn > 0).slice(0, 400);
   if (!list.length) return { ok: false, message: 'Nothing to print.' };
+  if (list.every((l) => l.cut === true)) return printCards(printer, list);
   const landscape = list.some((l) => l.widthIn > 7.5);
   const maxW = landscape ? 10 : 7.5;
   const maxH = landscape ? 7 : 9.5;
@@ -155,16 +157,31 @@ async function printPaper(printer: unknown, labels: unknown): Promise<PrintResul
     }
   }
   const html = `<!doctype html><meta charset="utf-8"><style>@page{size:letter ${landscape ? 'landscape' : 'portrait'};margin:0.4in}body{margin:0;font:9pt Helvetica,Arial,sans-serif;color:#000}.l{break-inside:avoid;margin:0 0 0.25in}.l img{display:block;outline:0.5pt dashed #999}.l p{margin:3pt 0 0;color:#444}</style>${blocks.join('')}`;
+  return sendPage(printer, html, landscape, 'paper.html', `${blocks.length} label${blocks.length === 1 ? '' : 's'}`);
+}
+
+/** Print cut-out cards (bin cards): as many as fit on each letter page, with lines to cut on. */
+function printCards(printer: string, list: PaperLabel[]): Promise<PrintResult> {
+  const cards: SheetCard[] = [];
+  for (const l of list) for (let i = 0; i < Math.max(1, Math.min(99, Math.round(l.copies))) && cards.length < 400; i++) cards.push({ png: l.png, widthIn: l.widthIn, heightIn: l.heightIn });
+  const first = cards[0];
+  if (first.widthIn > 7.5 || first.heightIn > 7 || cards.some((c) => c.widthIn !== first.widthIn || c.heightIn !== first.heightIn)) return Promise.resolve({ ok: false, message: 'These cards cannot be laid out on one page size.' });
+  const sheet = sheetHtml(cards, String(list[0].caption).slice(0, 120));
+  return sendPage(printer, sheet.html, sheet.layout.landscape, 'cards.html', `${cards.length} card${cards.length === 1 ? '' : 's'} on ${sheet.pages} page${sheet.pages === 1 ? '' : 's'}`);
+}
+
+/** Hand a finished page to a printer installed on this computer. */
+async function sendPage(printer: string, html: string, landscape: boolean, name: string, what: string): Promise<PrintResult> {
   const dir = selftestDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'caprock-paper-'));
-  const file = path.join(dir, 'paper.html');
+  const file = path.join(dir, name);
   fs.writeFileSync(file, html);
-  if (selftestDir) return { ok: true, message: `selftest wrote paper.html with ${blocks.length} label(s)` };
+  if (selftestDir) return { ok: true, message: `selftest wrote ${name} with ${what}` };
   const win = new BrowserWindow({ show: false, webPreferences: { javascript: false } });
   try {
     await win.loadFile(file);
     return await new Promise<PrintResult>((resolve) => {
       win.webContents.print({ silent: true, deviceName: printer, printBackground: true, landscape, pageSize: 'Letter', margins: { marginType: 'none' } }, (ok, reason) => {
-        resolve(ok ? { ok: true, message: `Sent ${blocks.length} label${blocks.length === 1 ? '' : 's'} to ${printer}.` } : { ok: false, message: `${printer} did not take the job (${reason || 'unknown reason'}). Check it is on and shows in this computer's printers.` });
+        resolve(ok ? { ok: true, message: `Sent ${what} to ${printer}.` } : { ok: false, message: `${printer} did not take the job (${reason || 'unknown reason'}). Check it is on and shows in this computer's printers.` });
       });
     });
   } catch (e) {
