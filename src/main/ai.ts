@@ -45,12 +45,12 @@ export async function checkPhoto(req: PhotoCheckRequest): Promise<PhotoCheckResu
     notes: typeof raw.notes === 'string' ? raw.notes.slice(0, 600) : '',
   };
 }
-
+/** Answer a how-do-I question about the app. Cavvy answers from its own Label Maker page; the second argument is no longer sent. */
 /** Answer a how-do-I question about the app, using the built-in help as the source. */
 export async function askHelp(question: unknown, helpText: unknown): Promise<string> {
   const q = typeof question === 'string' ? question.trim().slice(0, 600) : '';
   if (!q) return 'Type a question first.';
-  const raw = await call('ask', { question: q, helpText: String(helpText).slice(0, 20000) }, 70_000);
+  const raw = await call('ask', { question: q }, 70_000);
   if (typeof raw === 'string') return raw;
   return typeof raw.answer === 'string' && raw.answer.trim() ? raw.answer.trim().slice(0, 4000) : 'Claude did not have an answer. Try asking it another way.';
 }
