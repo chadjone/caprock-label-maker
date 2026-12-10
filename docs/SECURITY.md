@@ -64,8 +64,9 @@ gets a label designer that looks for a printer on their own network.
   computer. It is kept encrypted by the operating system on that computer and is
   never sent anywhere but to Anthropic. After the switch, remove that key box
   and the saved keys (`admin.json`: `aiKey`, `aiKeyPlain`).
-- What the Cavvy door must hold to (agreed with the Cavvy thread; Cavvy's own
-  records are the source of truth):
+- What this review asks of the Cavvy door (sent to the thread building it on
+  2026-12-10; item 4 needs Chad's OK; Cavvy's own records are the source of
+  truth for what was built):
   1. It does two jobs only. The instructions to Claude and the help text live on
      the server. The app sends a photo and label measurements, or a short
      question. It never sends instructions.
