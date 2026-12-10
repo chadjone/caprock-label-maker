@@ -13,6 +13,11 @@ export const HELP: HelpTopic[] = [
     body: '1. Click a unit number label on the left.\n2. In Print a batch, type or paste one unit number per line. You can also click Import CSV and pick a sheet saved as CSV.\n3. Click Print batch. It shows how many labels and how much tape, then asks you to click again to confirm.',
   },
   {
+    title: 'Print an extension cord label (Miscellaneous)',
+    words: 'miscellaneous misc extension cord cords short 100 new rental shelf bin',
+    body: '1. Open the Miscellaneous group on the left.\n2. Click the label: Short Extension Cords or 100\' Extension Cords, new or rental.\n3. Put 4" white tape in the printer and click PRINT. The label is 4" x 12".',
+  },
+  {
     title: 'Print a safety or information label',
     words: 'warning safety electrical power line solar south camera location information yellow',
     body: '1. Open the Safety or Information group on the left and click the label.\n2. Check the tape color at the top matches the tape in the printer (warnings use yellow tape).\n3. Click PRINT.',
@@ -75,7 +80,7 @@ export const HELP: HelpTopic[] = [
   {
     title: 'Hide or show groups of labels',
     words: 'group collapse roll up hide show list long fold',
-    body: 'Click a group name in the list on the left (Unit numbers, Safety, Information, My labels) to roll it up or open it again. The app remembers which groups you closed.',
+    body: 'Click a group name in the list on the left (Unit numbers, Safety, Information, Miscellaneous, My labels) to roll it up or open it again. The app remembers which groups you closed.',
   },
   {
     title: 'Updates',

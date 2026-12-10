@@ -168,3 +168,14 @@ test('hub: one request cannot print a whole roll', async () => {
   assert.equal(r.status, 400);
   assert.equal(printed.length, 0);
 });
+
+test('Miscellaneous group has the four extension cord labels on 4" x 12"', () => {
+  const misc = TEMPLATES.filter((t) => t.group === 'Miscellaneous');
+  assert.deepEqual(misc.map((t) => t.id), ['cords-short-new', 'cords-short-rental', 'cords-100-new', 'cords-100-rental']);
+  for (const t of misc) {
+    assert.equal(t.tapeIn, 4); assert.equal(t.lengthIn, 12);
+    const words = t.elements.filter((e) => e.type === 'text').map((e) => e.text);
+    assert.ok(words.includes(t.id.endsWith('rental') ? 'RENTAL' : 'NEW'), t.id);
+    assert.ok(!words.join(' ').includes('<'), 'no less-than sign');
+  }
+});
