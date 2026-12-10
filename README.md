@@ -94,9 +94,9 @@ build, and publishes them. Installed apps pick the release up on their own.
 
 - **Three-dot menu** (top right): Trim the tape end, Help, and Cavvy connection. Cavvy connection is behind an
   admin PIN, made the first time it is opened on a computer. Only a salted hash is kept (`admin.json` in the
-  app's data folder). A lost PIN is reset by deleting that file; the Claude key goes with it.
-- **Claude key**: saved per computer in the admin area, encrypted with the operating system's keychain where
-  available. It is never in the source or the installers. Used for Check a print and the Ask Claude button.
+  app's data folder). A lost PIN is reset by deleting that file.
+- **Claude**: Check a print and the Ask Claude button go through Cavvy (`https://hub.caprock-rentals.com/label-api/photo`
+  and `/ask`). Cavvy's server holds the Claude key, the prompts and the daily limits. This app holds no key.
 - **Check a print**: a photo of a printed label next to a ruler is measured by Claude; the app compares the blank
   space on each side with what the label should have and saves a correction for that one label
   (`calibration` in `settings.json`).

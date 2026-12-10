@@ -1,5 +1,5 @@
 import { parseUnitList } from '../shared/batch';
-import type { AdminStatus, Api, HubStatus, LabelRequest, PhotoCheckResult, PrinterSettings, PrintJob, TapeColor, UpdateStatus } from '../shared/types';
+import type { Api, HubStatus, LabelRequest, PhotoCheckResult, PrinterSettings, PrintJob, TapeColor, UpdateStatus } from '../shared/types';
 import { addPhoto, beginDesign, blankTemplate, copyOf, currentDraft, designing, draftIsNew, endDesign, finishedDraft, initDesigner, layoutOverlay, setFonts } from './designer';
 import { HELP, helpText, searchHelp } from './help';
 import { inkMargins, loadAssets, loadPhotos, renderAlignmentTest, renderJob, renderLabel, toBitmap } from './render';
@@ -421,9 +421,7 @@ function fillHub(h: HubStatus) {
   ].join('\n');
 }
 
-function fillAdmin(a: AdminStatus) {
-  $('ai-state').textContent = a.hasAiKey ? `(saved, ends in ${a.aiKeyHint})` : '(not set)';
-  $<HTMLInputElement>('ai-key').value = '';
+function fillAdmin() {
   $<HTMLInputElement>('pin-new').value = '';
 }
 
@@ -684,7 +682,7 @@ async function start() {
   const openHub = async () => {
     hubNow = await window.caprock.getHub();
     fillHub(hubNow);
-    fillAdmin(await window.caprock.adminStatus());
+    fillAdmin();
     $('h-msg').textContent = '';
     hub.showModal();
   };
@@ -716,22 +714,10 @@ async function start() {
   $('pin-cancel').addEventListener('click', () => pinDlg.close());
   for (const id of ['pin-input', 'pin-again']) $(id).addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); void submitPin(); } });
   hub.addEventListener('close', () => void window.caprock.adminLock());
-  $('ai-save').addEventListener('click', async () => {
-    const key = $<HTMLInputElement>('ai-key').value.trim();
-    if (!key) { $('h-msg').textContent = 'Paste the Claude key first.'; return; }
-    const r = await window.caprock.setAiKey(key);
-    if (typeof r === 'string') { $('h-msg').textContent = r; return; }
-    fillAdmin(r);
-    $('h-msg').textContent = 'Claude key saved on this computer.';
-  });
-  $('ai-clear').addEventListener('click', async () => {
-    const r = await window.caprock.setAiKey('');
-    if (typeof r !== 'string') { fillAdmin(r); $('h-msg').textContent = 'Claude key removed from this computer.'; }
-  });
   $('pin-change').addEventListener('click', async () => {
     const r = await window.caprock.adminChangePin($<HTMLInputElement>('pin-new').value.trim());
     $('h-msg').textContent = typeof r === 'string' ? r : 'Admin PIN changed.';
-    if (typeof r !== 'string') fillAdmin(r);
+    if (typeof r !== 'string') fillAdmin();
   });
   $('h-cancel').addEventListener('click', () => hub.close());
 
@@ -951,12 +937,11 @@ async function selftest() {
   await wait(500);
   await st.shot('screen-hub.png');
   const open = await window.caprock.getHub();
-  const badKey = await window.caprock.setAiKey('nope');
   $<HTMLDialogElement>('hub').close();
   await wait(100);
   const wrong = await window.caprock.adminUnlock('1111');
   const afterLock = await window.caprock.getHub();
-  await st.save('admin.json', JSON.stringify({ lockedKey: locked.settings.key, openKeyLen: open.settings.key.length, badKey, wrong, afterLockKey: afterLock.settings.key, status: await window.caprock.adminStatus() }, null, 2));
+  await st.save('admin.json', JSON.stringify({ lockedKey: locked.settings.key, openKeyLen: open.settings.key.length, wrong, afterLockKey: afterLock.settings.key, status: await window.caprock.adminStatus() }, null, 2));
 
   // photo check without a key, help, trim, rolled-up groups
   selectTemplate(TEMPLATES[0]);
