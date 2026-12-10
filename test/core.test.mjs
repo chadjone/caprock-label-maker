@@ -179,3 +179,10 @@ test('the copy of Caprock Specs data matches Caprock Specs (when it sits next to
   assert.equal(readFileSync(new URL('../src/shared/specs.json', import.meta.url), 'utf8'), readFileSync(sib, 'utf8'),
     'run node scripts/sync-specs.mjs');
 });
+test('hub: one request cannot print a whole roll', async () => {
+  printed.length = 0;
+  const labels = Array.from({ length: 10 }, () => ({ template: 'unit-4x12', copies: 99 }));
+  const r = await handleHub(req({ method: 'POST', path: '/v1/print', headers: key, body: JSON.stringify({ unit: '100120', labels }) }), ctx);
+  assert.equal(r.status, 400);
+  assert.equal(printed.length, 0);
+});

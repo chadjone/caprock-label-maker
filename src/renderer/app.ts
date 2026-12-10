@@ -138,10 +138,24 @@ function setStatus(ok: boolean | null, msg: string) {
   s.className = `pill ${ok === null ? '' : ok ? 'ok' : 'bad'}`;
 }
 
+const LABELTAC = 'LabelTac';
+/** printing goes to an ordinary printer on paper, not the label printer */
+const onPaper = () => !!settings.target;
+/** Show how the last LabelTac job went, unless a paper printer is chosen. */
+function labelTacStatus(ok: boolean) {
+  if (onPaper()) return;
+  setStatus(ok, ok ? `${LABELTAC} ready · ${settings.host}` : `${LABELTAC} not reachable`);
+}
+
 async function checkPrinter() {
-  setStatus(null, 'Printer: checking…');
+  $<HTMLButtonElement>('trim-tape').disabled = onPaper();
+  if (onPaper()) {
+    setStatus(null, `${settings.target} · paper`);
+    return { ok: true, message: `Printing goes to ${settings.target}, on paper.` };
+  }
+  setStatus(null, `${LABELTAC}: checking…`);
   const r = await window.caprock.testConnection(settings);
-  setStatus(r.ok, r.ok ? `Printer ready · ${settings.host}` : 'Printer not reachable');
+  labelTacStatus(r.ok);
   return r;
 }
 
@@ -160,15 +174,28 @@ function jobsForHub(labels: LabelRequest[]): PrintJob[] | string {
   return jobs;
 }
 
-async function send(jobs: PrintJob[], what: string) {
+/** Print the label on screen once for each set of values, on whichever printer is chosen. */
+async function send(list: { vals: Record<string, string>; copies: number }[], what: string) {
   if (busy) return;
   busy = true;
   refresh();
-  toast(`Sending ${what}…`);
+  toast(`Sending ${what}${onPaper() ? ` to ${settings.target}` : ''}…`);
   try {
-    const r = await window.caprock.print(jobs);
-    toast(r.ok ? `Printed ${what}.` : r.message, r.ok ? 'ok' : 'bad');
-    setStatus(r.ok, r.ok ? `Printer ready · ${settings.host}` : 'Printer not reachable');
+    let r;
+    if (onPaper()) {
+      const border = $<HTMLInputElement>('border').checked;
+      const widthIn = template.portrait ? template.tapeIn : template.lengthIn;
+      const heightIn = template.portrait ? template.lengthIn : template.tapeIn;
+      r = await window.caprock.printPaper(settings.target, list.map((l) => ({
+        png: renderLabel(template, { values: l.vals, border, reversed, dpi: 300 }).toDataURL('image/png'),
+        widthIn, heightIn, copies: l.copies, caption: `${template.name}${l.vals.unit ? ` ${l.vals.unit}` : ''}`,
+      })));
+      toast(r.ok ? `Printed ${what} on ${settings.target}.` : r.message, r.ok ? 'ok' : 'bad');
+    } else {
+      r = await window.caprock.print(list.map((l) => jobFor(l.vals, l.copies)));
+      toast(r.ok ? `Printed ${what}.` : r.message, r.ok ? 'ok' : 'bad');
+      labelTacStatus(r.ok);
+    }
   } catch (e) {
     toast(`Something went wrong: ${(e as Error).message}`, 'bad');
   } finally {
@@ -236,6 +263,7 @@ function readSettingsForm(): PrinterSettings {
     trimFirst: $<HTMLInputElement>('s-trim').checked,
     trimIn: Math.min(2, Math.max(0.25, n('s-trim-in', settings.trimIn))),
     calibration: settings.calibration ?? {},
+    target: settings.target ?? '',
   };
 }
 
@@ -519,12 +547,54 @@ async function start() {
   $('copies').addEventListener('input', () => refresh());
   $('copies-minus').addEventListener('click', () => { $<HTMLInputElement>('copies').value = String(Math.max(1, copies() - 1)); refresh(); });
   $('copies-plus').addEventListener('click', () => { $<HTMLInputElement>('copies').value = String(Math.min(99, copies() + 1)); refresh(); });
-  $('status').addEventListener('click', async () => { const r = await checkPrinter(); toast(r.message, r.ok ? 'ok' : 'bad'); });
+  // the printer pill opens the list of printers to print on
+  const pmenu = $('printer-menu');
+  const setPrinterMenu = (open: boolean) => { pmenu.hidden = !open; $('status').setAttribute('aria-expanded', String(open)); };
+  const choosePrinter = async (target: string) => {
+    setPrinterMenu(false);
+    settings = await window.caprock.saveSettings({ ...settings, target });
+    const r = await checkPrinter();
+    toast(r.message, r.ok ? 'ok' : 'bad');
+    refresh();
+  };
+  $('status').addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!pmenu.hidden) { setPrinterMenu(false); return; }
+    const printers = await window.caprock.listPrinters();
+    pmenu.innerHTML = '';
+    const cap = (t: string) => { const c = document.createElement('div'); c.className = 'cap'; c.textContent = t; pmenu.append(c); };
+    const item = (label: string, note: string, target: string | null, checked = false) => {
+      const b = document.createElement('button');
+      const span = document.createElement('span');
+      span.textContent = label;
+      if (note) { const s = document.createElement('small'); s.textContent = ` ${note}`; span.append(s); }
+      b.append(span);
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', String(checked));
+      b.addEventListener('click', () => (target === null ? void checkPrinter().then((r) => { setPrinterMenu(false); toast(r.message, r.ok ? 'ok' : 'bad'); }) : void choosePrinter(target)));
+      pmenu.append(b);
+    };
+    cap('Label printer');
+    item('LabelTac Pro X', `tape · ${settings.host}`, '', !onPaper());
+    cap('Paper printers on this computer');
+    if (!printers.length) { const n = document.createElement('div'); n.className = 'cap'; n.style.textTransform = 'none'; n.style.letterSpacing = '0'; n.textContent = 'None found. Add the printer to this computer first, then look here again.'; pmenu.append(n); }
+    for (const p of printers) item(p.displayName, p.isDefault ? 'default' : '', p.name, settings.target === p.name);
+    if (onPaper() && !printers.some((p) => p.name === settings.target)) item(settings.target, 'not found right now', settings.target, true);
+    const sep = document.createElement('div'); sep.className = 'sep'; pmenu.append(sep);
+    item('Check the printer again', '', null);
+    setPrinterMenu(true);
+  });
+  document.addEventListener('click', (e) => { if (!pmenu.hidden && !pmenu.contains(e.target as Node)) setPrinterMenu(false); });
+  $('trim-tape').addEventListener('click', async () => {
+    toast('Trimming the tape end…');
+    const r = await window.caprock.trimTape(template.tapeIn);
+    toast(r.message, r.ok ? 'ok' : 'bad');
+  });
 
   $('print').addEventListener('click', () => {
     if (!fieldsFilled()) return;
     const n = copies();
-    void send([jobFor(values, n)], `${template.fields.length ? values.unit : template.name}${n > 1 ? ` × ${n}` : ''}`);
+    void send([{ vals: { ...values }, copies: n }], `${template.fields.length ? values.unit : template.name}${n > 1 ? ` × ${n}` : ''}`);
   });
 
   $('batch').addEventListener('input', () => { batchArmed = false; updateBatch(); });
@@ -545,11 +615,11 @@ async function start() {
     if (!batchArmed) { batchArmed = true; updateBatch(); return; }
     batchArmed = false;
     const n = copies();
-    void send(units.map((u) => jobFor({ ...values, unit: u }, n)), `${units.length * n} labels`);
+    void send(units.map((u) => ({ vals: { ...values, unit: u }, copies: n })), `${units.length * n} labels`);
   });
 
   const dlg = $<HTMLDialogElement>('settings');
-  $('open-settings').addEventListener('click', () => { fillSettingsForm(settings); $('s-msg').textContent = ''; dlg.showModal(); });
+  $('open-settings').addEventListener('click', () => { $('menu').hidden = true; fillSettingsForm(settings); $('s-msg').textContent = ''; dlg.showModal(); });
   $('s-cancel').addEventListener('click', () => dlg.close());
   $('s-cal-clear').addEventListener('click', async () => {
     settings = await window.caprock.saveSettings({ ...readSettingsForm(), calibration: {} });
@@ -608,12 +678,6 @@ async function start() {
   const setMenu = (open: boolean) => { menu.hidden = !open; $('open-menu').setAttribute('aria-expanded', String(open)); };
   $('open-menu').addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.hidden); });
   document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target as Node)) setMenu(false); });
-  $('menu-trim').addEventListener('click', async () => {
-    setMenu(false);
-    toast('Trimming the tape end…');
-    const r = await window.caprock.trimTape(template.tapeIn);
-    toast(r.message, r.ok ? 'ok' : 'bad');
-  });
 
   // Cavvy connection sits behind the admin PIN
   const pinDlg = $<HTMLDialogElement>('pin');
@@ -780,7 +844,7 @@ async function start() {
     try { out = jobsForHub(labels); } catch (e) { out = `Could not draw the labels: ${(e as Error).message}`; }
     window.caprock.hubRendered(id, out);
   });
-  window.caprock.onHubPrinted((r) => { toast(r.message, r.ok ? 'ok' : 'bad'); setStatus(r.ok, r.ok ? `Printer ready · ${settings.host}` : 'Printer not reachable'); });
+  window.caprock.onHubPrinted((r) => { toast(r.message, r.ok ? 'ok' : 'bad'); labelTacStatus(r.ok); });
 
   // updates
   showUpdate(await window.caprock.getUpdate());
@@ -913,6 +977,19 @@ async function selftest() {
   await st.save('help.json', JSON.stringify({ found: searchHelp('printer red not working').map((t) => t.title).slice(0, 3), ask: await window.caprock.askHelp('how do I print', helpText()) }));
   $('help-panel').hidden = true;
   await st.save('trim.json', JSON.stringify(await window.caprock.trimTape(4)));
+  $('status').click();
+  await wait(300);
+  await st.shot('screen-printers.png');
+  $('status').click();
+  settings = await window.caprock.saveSettings({ ...settings, target: 'Test HP' });
+  await checkPrinter();
+  values.unit = '100355';
+  $('print').click();
+  await wait(1200);
+  await st.shot('screen-paper.png');
+  await st.save('paper.json', JSON.stringify({ toast: $('toast').textContent, status: $('status').textContent, printers: await window.caprock.listPrinters() }));
+  settings = await window.caprock.saveSettings({ ...settings, target: '' });
+  await checkPrinter();
   (document.querySelectorAll('.group-title')[1] as HTMLElement).click();
   (document.querySelectorAll('.group-title')[2] as HTMLElement).click();
   await wait(150);

@@ -17,7 +17,7 @@ export function loadHub(): HubSettings {
       enabled: !!raw.enabled,
       port: Number.isInteger(raw.port) && raw.port >= 1024 && raw.port <= 65535 ? raw.port : DEFAULT_HUB.port,
       key: typeof raw.key === 'string' ? raw.key : '',
-      origins: Array.isArray(raw.origins) ? raw.origins.filter((o: unknown) => typeof o === 'string') : [...DEFAULT_HUB.origins],
+      origins: Array.isArray(raw.origins) ? cleanOrigins(raw.origins.filter((o: unknown) => typeof o === 'string')) : [...DEFAULT_HUB.origins],
     };
   } catch {
     return { ...DEFAULT_HUB, origins: [...DEFAULT_HUB.origins] };
@@ -32,7 +32,10 @@ function cleanOrigins(list: string[]): string[] {
   for (const raw of list) {
     try {
       const u = new URL(raw.trim().includes('://') ? raw.trim() : `https://${raw.trim()}`);
-      if ((u.protocol === 'https:' || u.protocol === 'http:') && !out.includes(u.origin)) out.push(u.origin);
+      // https only: a plain http page can be faked by anyone on the same network.
+      // The one exception is a page served from this computer itself.
+      const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+      if ((u.protocol === 'https:' || (u.protocol === 'http:' && local)) && !out.includes(u.origin)) out.push(u.origin);
     } catch { /* skip anything that is not an address */ }
   }
   return out.slice(0, 10);
@@ -81,7 +84,7 @@ export function applyHub(ctx: Omit<HubContext, 'settings'>): Promise<HubStatus> 
             out = { status: 500, headers: {}, json: { ok: false, message: (e as Error).message } };
           }
           const body = out.json === null ? '' : JSON.stringify(out.json);
-          res.writeHead(out.status, { ...out.headers, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.writeHead(out.status, { ...out.headers, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
           res.end(body);
         });
       });

@@ -30,7 +30,12 @@ export const HELP: HelpTopic[] = [
   {
     title: 'The printer says not reachable',
     words: 'printer not reachable offline red connection network wifi ready green cannot print error',
-    body: 'The pill at the top shows Printer ready in green when the app can see the printer.\n1. Make sure the label printer is switched on.\n2. Make sure this computer is on the office network (office Wi-Fi or cable). It does not work from home.\n3. Click the pill to check again.\n4. On a Mac, the first time the app opens it asks to find devices on the local network. That has to be allowed: System Settings, Privacy and Security, Local Network, turn on Caprock Label Maker.\nIf it is still red, ask Chad.',
+    body: 'The pill at the top shows LabelTac ready in green when the app can see the label printer.\n1. Make sure the label printer is switched on.\n2. Make sure this computer is on the office network (office Wi-Fi or cable). It does not work from home.\n3. Click the pill, then Check the printer again.\n4. On a Mac, the first time the app opens it asks to find devices on the local network. That has to be allowed: System Settings, Privacy and Security, Local Network, turn on Caprock Label Maker.\nIf it is still red, ask Chad.',
+  },
+  {
+    title: 'Print on a regular paper printer instead',
+    words: 'paper printer hp office regular airprint switch change choose different printer test page plain save tape',
+    body: 'You can print any label on an ordinary office printer, on plain paper, at its real size. That is handy for checking a label without using label tape.\n1. Click the printer pill at the top (it says LabelTac ready).\n2. Pick the paper printer from the list. It lists the printers already added to this computer.\n3. Click PRINT. A label too long for the page is shrunk to fit, and the page says so.\n4. To go back to label tape, click the pill again and pick LabelTac Pro X.\nIf the paper printer is not in the list, add it to this computer first (on a Mac: System Settings, Printers and Scanners. On Windows: Settings, Bluetooth and devices, Printers and scanners), then look again.',
   },
   {
     title: 'A label came out off-center (Check a print)',
@@ -40,7 +45,7 @@ export const HELP: HelpTopic[] = [
   {
     title: 'Extra blank tape on the first label',
     words: 'first label extra tape long end trim cut uneven leading blank waste',
-    body: 'The first label after the app opens can come out with extra blank tape on one end. The app trims the tape end before that first print, so both ends come out even. You will see a small blank piece get cut off first. That is normal. To trim by hand at any time, click the three dots at the top right, then Trim the tape end. The setting is in Printer settings.',
+    body: 'The first label after the app opens can come out with extra blank tape on one end. The app trims the tape end before that first print, so both ends come out even. You will see a small blank piece get cut off first. That is normal. To trim by hand at any time, click Trim tape end at the top. The setting is in Printer settings, under the three dots at the top right.',
   },
   {
     title: 'Make your own label',
