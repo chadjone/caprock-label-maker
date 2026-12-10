@@ -179,3 +179,15 @@ dialog h2 + .hint { margin-top: -6px; }
 .menu button[aria-checked="true"]::after { content: '✓'; color: var(--ok); font-weight: 800; }
 .menu button small { color: var(--muted); font-weight: 600; }
 .pill::after { content: ' ▾'; font-size: 10px; }
+
+/* bin cards: the picture of the bin a card is made for */
+.bin-card h2 { margin: 0; }
+.bin-pic svg { display: block; width: 100%; max-height: 190px; color: var(--muted); }
+.bin-card p { margin: 0; font-size: 13px; }
+.bin-card .cardstock { padding: 10px 12px; border-radius: 8px; background: rgba(255, 205, 0, 0.14); border: 1px solid rgba(255, 205, 0, 0.5); }
+.swatch { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; border: 1px solid transparent; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.swatch[aria-pressed="true"] { border-color: var(--muted); }
+.swatch i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(128, 128, 128, 0.6); }
+.tpl.has-pic { display: grid; grid-template-columns: 44px 1fr; column-gap: 10px; align-items: center; }
+.tpl.has-pic svg { grid-row: 1 / span 2; width: 44px; height: 40px; }
+#fields input { text-transform: uppercase; }

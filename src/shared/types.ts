@@ -142,7 +142,7 @@ export interface HubStatus {
 export interface SystemPrinter { name: string; displayName: string; isDefault: boolean }
 
 /** One label as a picture, with its real size as you read it. */
-export interface PaperLabel { png: string; widthIn: number; heightIn: number; copies: number; caption: string }
+export interface PaperLabel { png: string; widthIn: number; heightIn: number; copies: number; caption: string; /** a card to cut out: several to a page with cut lines, instead of one label after another */ cut?: boolean }
 
 // ---------- admin, Claude ----------
 

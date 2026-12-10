@@ -18,14 +18,14 @@ type Weight = 600 | 700 | 800 | 900;
 
 export type Element =
   /** one line, scaled to fill its box; knockout = tape-colored text on a black bar */
-  | { type: 'text'; text: string; weight: Weight; box: Box; letterSpacingEm?: number; knockout?: boolean; font?: string }
+  | { type: 'text'; text: string; weight: Weight; box: Box; letterSpacingEm?: number; knockout?: boolean; font?: string; /** may break onto this many lines when that lets the words print bigger */ wrap?: 2 }
   /** several centered lines, scaled together to fill the box */
   | { type: 'lines'; lines: string[]; weight: Weight; box: Box; letterSpacingEm?: number; lineHeight: number; font?: string }
   | { type: 'image'; src: ImageName; box: Box }
   /** a picture the person dropped in; data is a PNG data address, black artwork on clear */
   | { type: 'photo'; data: string; box: Box }
-  /** solid black bar */
-  | { type: 'bar'; box: Box }
+  /** solid black bar; with "when", only drawn if that field has something typed in it */
+  | { type: 'bar'; box: Box; when?: string }
   /** the four-camera X diagram; numbers run top-left, top-right, bottom-right, bottom-left */
   | { type: 'cameras'; box: Box; numbers: [number, number, number, number] };
 
@@ -48,8 +48,35 @@ export interface Template {
   /** border line thickness in inches; left out = the standard thin line */
   borderIn?: number;
   /** fields the person fills in; {{key}} in element text is replaced */
-  fields: { key: string; label: string; placeholder: string }[];
+  fields: { key: string; label: string; placeholder: string; /** may be left empty */ optional?: boolean }[];
   elements: Element[];
+  /**
+   * A card printed on a regular printer and cut out, not a tape label.
+   * Size of the cut card as you read it, and how far in from the cut edge
+   * the printing stays (the holder's lip covers the edges).
+   */
+  paper?: { widthIn: number; heightIn: number; padIn: number };
+  /** the storage bin a card is made for: outside size in inches, and the colors it comes in */
+  bin?: BinInfo;
+}
+
+export type BinColor = 'red' | 'black' | 'yellow';
+export interface BinInfo { size: 'Small' | 'Medium' | 'Large'; shape: 'hopper' | 'crate'; widthIn: number; heightIn: number; depthIn: number; colors: BinColor[] }
+
+/** Width and height of a label in inches, as you read it. */
+export function labelSize(t: Template): { widthIn: number; heightIn: number } {
+  if (t.paper) return { widthIn: t.paper.widthIn, heightIn: t.paper.heightIn };
+  return t.portrait ? { widthIn: t.tapeIn, heightIn: t.lengthIn } : { widthIn: t.lengthIn, heightIn: t.tapeIn };
+}
+
+/** 1.6875 -> 1 11/16 */
+export function fraction(v: number): string {
+  const n = Math.round(v * 16);
+  const whole = Math.floor(n / 16);
+  let num = n % 16;
+  let den = 16;
+  while (num && num % 2 === 0) { num /= 2; den /= 2; }
+  return num ? `${whole ? `${whole} ` : ''}${num}/${den}` : String(whole);
 }
 
 export const CONTACT_LINE = 'PH: (830) 360-9901  |  SALES@CAPROCK-RENTALS.COM | WWW.CAPROCK-RENTALS.COM';
@@ -69,6 +96,48 @@ const MISC_CORDS: [string, string, 'NEW' | 'RENTAL'][] = [
   ['cords-100-new', "100' Extension Cords", 'NEW'],
   ['cords-100-rental', "100' Extension Cords", 'RENTAL'],
 ];
+
+/**
+ * Cards for the label holders on the shop storage bins. Printed on cardstock
+ * on a regular printer, cut out and slid into the holder. Sizes come from fit
+ * tests in the real bins (December 2026). Named by size, never by color: the
+ * same size of bin comes in more than one color.
+ */
+const BINS: [string, BinInfo, number, number][] = [
+  ['bin-small', { size: 'Small', shape: 'hopper', widthIn: 8, heightIn: 7, depthIn: 14, colors: ['red', 'black'] }, 4, 1.6875],
+  ['bin-medium', { size: 'Medium', shape: 'hopper', widthIn: 11, heightIn: 10, depthIn: 17, colors: ['yellow'] }, 4, 2.125],
+  ['bin-large', { size: 'Large', shape: 'crate', widthIn: 19.5, heightIn: 12, depthIn: 15, colors: ['red'] }, 4.4375, 2.0625],
+];
+/** how far the printing stays in from the cut edge of a bin card: the holder's lip hides about 1/8" */
+export const BIN_PAD_IN = 0.25;
+
+const binTemplate = ([id, bin, widthIn, heightIn]: [string, BinInfo, number, number]): Template => ({
+  id,
+  name: `${bin.size} bin card`,
+  group: 'Bin labels',
+  description: `${fraction(widthIn)}" x ${fraction(heightIn)}" card · for the ${bin.widthIn}" wide, ${bin.heightIn}" tall bin · print on cardstock`,
+  tapeIn: 4,
+  lengthIn: widthIn,
+  tape: 'white',
+  inverted: false,
+  border: false,
+  paper: { widthIn, heightIn, padIn: BIN_PAD_IN },
+  bin,
+  fields: [
+    { key: 'what', label: 'What it is', placeholder: 'PADLOCK' },
+    { key: 'make', label: 'Who makes it', placeholder: 'MASTER LOCK', optional: true },
+    { key: 'part', label: 'Part or model number', placeholder: '141DLF', optional: true },
+    { key: 'bin', label: 'Bin location', placeholder: 'A1', optional: true },
+  ],
+  elements: [
+    { type: 'text', text: '{{what}}', weight: 900, wrap: 2, box: { x: 0, y: 0, w: 1, h: 0.5 } },
+    { type: 'text', text: '{{make}}', weight: 700, box: { x: 0.08, y: 0.575, w: 0.84, h: 0.15 } },
+    { type: 'text', text: '{{part}}', weight: 800, box: { x: 0.19, y: 0.8, w: 0.62, h: 0.2 } },
+    // the bin location, small, in the bottom right corner
+    { type: 'bar', when: 'bin', box: { x: 0.85, y: 0.78, w: 0.15, h: 0.22 } },
+    { type: 'text', text: '{{bin}}', weight: 900, knockout: true, box: { x: 0.87, y: 0.83, w: 0.11, h: 0.12 } },
+  ],
+});
 
 /**
  * Built-in templates. These ship inside the app; adding one here and
@@ -258,4 +327,5 @@ export const TEMPLATES: Template[] = [
       ],
     };
   }),
+  ...BINS.map(binTemplate),
 ];

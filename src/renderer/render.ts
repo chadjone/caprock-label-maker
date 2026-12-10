@@ -1,5 +1,5 @@
 import type { LabelBitmap, PrinterSettings, PrintJob } from '../shared/types';
-import { DEFAULT_BORDER_IN, FONT_CAPROCK, type Box, type ImageName, type Template } from '../shared/templates';
+import { DEFAULT_BORDER_IN, FONT_CAPROCK, labelSize, type Box, type ImageName, type Template } from '../shared/templates';
 
 export interface RenderOptions {
   values: Record<string, string>;
@@ -75,6 +75,30 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, weight: number, bo
   ctx.fillText(text, x, y);
 }
 
+/**
+ * Draw words as big as the box allows: on one line, or broken onto two lines
+ * when that prints them clearly bigger.
+ */
+function fitWrapped(ctx: CanvasRenderingContext2D, text: string, weight: number, box: { x: number; y: number; w: number; h: number }, spacingEm: number, fam: string) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const LH = 1.02;
+  const ref = 200;
+  ctx.font = `${weight} ${ref}px ${fam}`;
+  ctx.letterSpacing = `${spacingEm * ref}px`;
+  const width = (s: string) => ctx.measureText(s).width;
+  const cap = ctx.measureText('H').actualBoundingBoxAscent;
+  const one = Math.min(box.w / width(text), box.h / cap);
+  let best = 0;
+  let lines: string[] = [];
+  for (let i = 1; i < words.length; i++) {
+    const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+    const s = Math.min(box.w / Math.max(width(pair[0]), width(pair[1])), box.h / (ref * LH + cap));
+    if (s > best) { best = s; lines = pair; }
+  }
+  if (best > one * 1.1) fitLines(ctx, lines, weight, box, spacingEm, LH, fam);
+  else fitText(ctx, text, weight, box, spacingEm, fam);
+}
+
 /** Draw centered lines, scaled together so the block fills the box. */
 function fitLines(ctx: CanvasRenderingContext2D, lines: string[], weight: number, box: { x: number; y: number; w: number; h: number }, spacingEm: number, lineHeight: number, fam = 'Montserrat') {
   const ref = 200;
@@ -124,9 +148,11 @@ const borderDots = (t: Template, dpi: number) => Math.max(2, Math.round((t.borde
 
 /** The part of the label that elements are laid out in, in dots, plus the full size. */
 export function safeArea(t: Template, border: boolean, dpi: number) {
-  const W = Math.round((t.portrait ? t.tapeIn : t.lengthIn) * dpi);
-  const H = Math.round((t.portrait ? t.lengthIn : t.tapeIn) * dpi);
-  const pad = border ? Math.round(0.125 * dpi) + borderDots(t, dpi) : 0;
+  const size = labelSize(t);
+  const W = Math.round(size.widthIn * dpi);
+  const H = Math.round(size.heightIn * dpi);
+  // a paper card keeps its printing clear of the holder's lip; a tape label only needs room for its border
+  const pad = t.paper ? Math.round(t.paper.padIn * dpi) : border ? Math.round(0.125 * dpi) + borderDots(t, dpi) : 0;
   return { x: pad, y: pad, w: W - 2 * pad, h: H - 2 * pad, W, H };
 }
 
@@ -146,8 +172,9 @@ export function renderJob(t: Template, o: Omit<RenderOptions, 'dpi'>, copies: nu
  * resolution. Returns a canvas that is pure black and white.
  */
 export function renderLabel(t: Template, o: RenderOptions): HTMLCanvasElement {
-  const W = Math.round((t.portrait ? t.tapeIn : t.lengthIn) * o.dpi);
-  const H = Math.round((t.portrait ? t.lengthIn : t.tapeIn) * o.dpi);
+  const size = labelSize(t);
+  const W = Math.round(size.widthIn * o.dpi);
+  const H = Math.round(size.heightIn * o.dpi);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -159,7 +186,7 @@ export function renderLabel(t: Template, o: RenderOptions): HTMLCanvasElement {
   ctx.fillStyle = ink;
 
   // Everything is laid out inside a safe area so nothing touches the border.
-  const inset = o.border ? Math.round(0.125 * o.dpi) : 0;
+  const inset = o.border && !t.paper ? Math.round(0.125 * o.dpi) : 0;
   const thick = borderDots(t, o.dpi);
   if (inset) {
     ctx.fillRect(inset, inset, W - 2 * inset, thick);
@@ -175,10 +202,13 @@ export function renderLabel(t: Template, o: RenderOptions): HTMLCanvasElement {
     ctx.fillStyle = ink;
     if (el.type === 'text') {
       if (el.knockout) ctx.fillStyle = ground;
-      fitText(ctx, fill(el.text, o.values).trim(), el.weight, b, el.letterSpacingEm ?? 0, family(el.font));
+      const words = fill(el.text, o.values).trim();
+      if (el.wrap && /\s/.test(words)) fitWrapped(ctx, words, el.weight, b, el.letterSpacingEm ?? 0, family(el.font));
+      else fitText(ctx, words, el.weight, b, el.letterSpacingEm ?? 0, family(el.font));
     } else if (el.type === 'lines') {
       fitLines(ctx, el.lines, el.weight, b, el.letterSpacingEm ?? 0, el.lineHeight, family(el.font));
     } else if (el.type === 'bar') {
+      if (el.when && !(o.values[el.when] ?? '').trim()) continue;
       ctx.fillRect(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h));
     } else if (el.type === 'cameras') {
       drawCameras(ctx, b, el.numbers, ink, ground);
