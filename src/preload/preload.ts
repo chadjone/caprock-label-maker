@@ -28,7 +28,6 @@ const api: Api = {
   adminUnlock: (pin) => ipcRenderer.invoke('admin:unlock', pin),
   adminLock: () => ipcRenderer.invoke('admin:lock'),
   adminChangePin: (pin) => ipcRenderer.invoke('admin:pin', pin),
-  setAiKey: (key) => ipcRenderer.invoke('admin:aikey', key),
   checkPhoto: (req) => ipcRenderer.invoke('ai:photo', req),
   askHelp: (q, help) => ipcRenderer.invoke('ai:ask', q, help),
 

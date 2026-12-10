@@ -186,3 +186,80 @@ test('hub: one request cannot print a whole roll', async () => {
   assert.equal(r.status, 400);
   assert.equal(printed.length, 0);
 });
+
+test('Miscellaneous group has the four extension cord labels on 4" x 12"', () => {
+  const misc = TEMPLATES.filter((t) => t.group === 'Miscellaneous');
+  assert.deepEqual(misc.map((t) => t.id), ['cords-short-new', 'cords-short-rental', 'cords-100-new', 'cords-100-rental']);
+  for (const t of misc) {
+    assert.equal(t.tapeIn, 4); assert.equal(t.lengthIn, 12);
+    const words = t.elements.filter((e) => e.type === 'text').map((e) => e.text);
+    assert.ok(words.includes(t.id.endsWith('rental') ? 'RENTAL' : 'NEW'), t.id);
+    assert.ok(!words.join(' ').includes('<'), 'no less-than sign');
+  }
+});
+
+// ---------- bin cards (paper cards for the storage bins) ----------
+import { parseCardList } from '../dist/shared/batch.mjs';
+import { sheetHtml, sheetLayout } from '../dist/shared/sheet.mjs';
+import { fraction, labelSize } from '../dist/shared/templates.mjs';
+
+test('Bin labels: three card sizes from the fit tests, named by size, printing kept 1/4" from the cut edge', () => {
+  const bins = TEMPLATES.filter((t) => t.group === 'Bin labels');
+  assert.deepEqual(bins.map((t) => [t.id, t.paper.widthIn, t.paper.heightIn]), [['bin-small', 4, 1.6875], ['bin-medium', 4, 2.125], ['bin-large', 4.4375, 2.0625]]);
+  for (const t of bins) {
+    assert.equal(t.paper.padIn, 0.25);
+    assert.deepEqual(labelSize(t), { widthIn: t.paper.widthIn, heightIn: t.paper.heightIn });
+    assert.doesNotMatch(t.name, /red|yellow|black/i, 'named by size, never by color');
+    assert.match(t.description, /cardstock/);
+    assert.deepEqual(t.fields.map((f) => [f.key, !!f.optional]), [['what', false], ['make', true], ['part', true], ['bin', true]]);
+  }
+  assert.deepEqual(bins[0].bin.colors, ['red', 'black']);
+  assert.deepEqual([bins[0].bin.widthIn, bins[0].bin.heightIn, bins[0].bin.depthIn], [8, 7, 14]);
+  assert.deepEqual([bins[1].bin.widthIn, bins[1].bin.heightIn, bins[1].bin.depthIn], [11, 10, 17]);
+  assert.deepEqual([bins[2].bin.widthIn, bins[2].bin.heightIn, bins[2].bin.depthIn], [19.5, 12, 15]);
+  assert.equal(fraction(1.6875), '1 11/16');
+  assert.equal(fraction(4.4375), '4 7/16');
+  assert.equal(fraction(4), '4');
+  // only bin cards are paper cards; every tape label is untouched
+  assert.ok(TEMPLATES.filter((t) => t.paper).every((t) => t.group === 'Bin labels'));
+});
+
+test('bin cards: Cavvy is not offered them and cannot print them', async () => {
+  const list = await handleHub(req({ path: '/v1/templates', headers: key }), ctx);
+  assert.ok(list.json.templates.length > 5);
+  assert.ok(!list.json.templates.some((t) => t.id.startsWith('bin-')));
+  printed.length = 0;
+  const r = await handleHub(req({ method: 'POST', path: '/v1/print', headers: key, body: JSON.stringify({ labels: [{ template: 'bin-small', values: { what: 'X' } }] }) }), ctx);
+  assert.equal(r.status, 400);
+  assert.equal(printed.length, 0);
+});
+
+test('bin cards: six to a letter sheet, inside the margins, at real size', () => {
+  for (const t of TEMPLATES.filter((x) => x.paper)) {
+    const { widthIn: w, heightIn: h } = t.paper;
+    const lay = sheetLayout(w, h);
+    assert.equal(lay.perPage, 6, t.id);
+    assert.ok(lay.x0 >= 0.5 && lay.x0 + lay.cols * w + (lay.cols - 1) * lay.gap <= lay.pageW - 0.5 + 1e-9, t.id);
+    assert.ok(lay.y0 + lay.rows * h + (lay.rows - 1) * lay.gap <= lay.pageH - 1 + 1e-9, `${t.id} leaves room for the note`);
+  }
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const cards = Array.from({ length: 7 }, () => ({ png, widthIn: 4, heightIn: 1.6875 }));
+  const s = sheetHtml(cards, 'Small bin card <b> · PRINT ON CARDSTOCK');
+  assert.equal(s.pages, 2);
+  assert.equal(s.html.match(/<img /g).length, 7);
+  assert.ok(s.html.includes('width:4in;height:1.6875in'));
+  assert.ok(s.html.includes('&lt;b&gt;') && !s.html.includes('<b> ·'), 'the note is escaped');
+  assert.ok(s.html.includes('PRINT ON CARDSTOCK'));
+  // a picture that is not a plain PNG data address never reaches the page
+  const bad = sheetHtml([{ png: 'data:image/png;base64,AA" onerror="x', widthIn: 4, heightIn: 2 }], 'n');
+  assert.ok(!bad.html.includes('onerror'));
+});
+
+test('bin cards: a batch is one card per line, commas or pasted columns', () => {
+  const keys = ['what', 'make', 'part', 'bin'];
+  assert.deepEqual(parseCardList('What it is, Who makes it, Part, Bin\npadlock, Master Lock, 141DLF, a1\n\nZip ties\n, nothing first', keys), [
+    { what: 'PADLOCK', make: 'MASTER LOCK', part: '141DLF', bin: 'A1' },
+    { what: 'ZIP TIES', make: '', part: '', bin: '' },
+  ]);
+  assert.deepEqual(parseCardList('Fuse, 15A\tBussmann\tATC-15\tC2', keys), [{ what: 'FUSE, 15A', make: 'BUSSMANN', part: 'ATC-15', bin: 'C2' }]);
+});

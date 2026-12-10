@@ -96,8 +96,6 @@ export interface Api {
   adminUnlock(pin: string): Promise<AdminStatus | string>;
   adminLock(): Promise<void>;
   adminChangePin(pin: string): Promise<AdminStatus | string>;
-  /** save (or with '' remove) the Claude key; admin area must be open */
-  setAiKey(key: string): Promise<AdminStatus | string>;
 
   checkPhoto(req: PhotoCheckRequest): Promise<PhotoCheckResult | string>;
   askHelp(question: string, helpText: string): Promise<string>;
@@ -144,16 +142,13 @@ export interface HubStatus {
 export interface SystemPrinter { name: string; displayName: string; isDefault: boolean }
 
 /** One label as a picture, with its real size as you read it. */
-export interface PaperLabel { png: string; widthIn: number; heightIn: number; copies: number; caption: string }
+export interface PaperLabel { png: string; widthIn: number; heightIn: number; copies: number; caption: string; /** a card to cut out: several to a page with cut lines, instead of one label after another */ cut?: boolean }
 
 // ---------- admin, Claude ----------
 
 export interface AdminStatus {
   hasPin: boolean;
   unlocked: boolean;
-  hasAiKey: boolean;
-  /** last four characters of the saved key, for recognising it */
-  aiKeyHint: string;
 }
 
 export interface PhotoCheckRequest {

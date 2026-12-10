@@ -1,9 +1,11 @@
-import { parseUnitList } from '../shared/batch';
-import type { AdminStatus, Api, HubStatus, LabelRequest, PhotoCheckResult, PrinterSettings, PrintJob, TapeColor, UpdateStatus } from '../shared/types';
+import { parseCardList, parseUnitList } from '../shared/batch';
+import { binSize, binSvg, cardSize, COLOR_NAME } from './bins';
+import type { Api, HubStatus, LabelRequest, PhotoCheckResult, PrinterSettings, PrintJob, TapeColor, UpdateStatus } from '../shared/types';
 import { addPhoto, beginDesign, blankTemplate, copyOf, currentDraft, designing, draftIsNew, endDesign, finishedDraft, initDesigner, layoutOverlay, setFonts } from './designer';
 import { HELP, helpText, searchHelp } from './help';
 import { inkMargins, loadAssets, loadPhotos, renderAlignmentTest, renderJob, renderLabel, toBitmap } from './render';
-import { TEMPLATES, type Template } from '../shared/templates';
+import { sheetLayout } from '../shared/sheet';
+import { labelSize, TEMPLATES, type BinColor, type Template } from '../shared/templates';
 
 declare global {
   interface Window {
@@ -74,7 +76,36 @@ function fitPreview() {
   preview.style.height = `${Math.floor(preview.height * s)}px`;
 }
 
-const fieldsFilled = () => template.fields.every((f) => (values[f.key] ?? '').trim() !== '');
+const fieldsFilled = () => template.fields.every((f) => f.optional || (values[f.key] ?? '').trim() !== '');
+const STAGE_HINT = 'This preview is the exact image sent to the printer, dot for dot.';
+
+/** For a bin card: the picture of the bin it fits, its size and the colors it comes in. */
+function showBin(t: Template, color?: BinColor) {
+  const card = $('bin-card');
+  card.hidden = !t.bin;
+  if (!t.bin) return;
+  const bin = t.bin;
+  const shown = color ?? bin.colors[0];
+  $('bin-title').textContent = `${bin.size} bin`;
+  $('bin-pic').innerHTML = binSvg(bin, shown, true);
+  const colors = $('bin-colors');
+  colors.innerHTML = '';
+  const lead = document.createElement('span');
+  lead.className = 'hint';
+  lead.textContent = bin.colors.length > 1 ? 'Comes in' : 'Color';
+  colors.append(lead);
+  for (const c of bin.colors) {
+    const b = document.createElement('button');
+    b.className = 'swatch';
+    b.setAttribute('aria-pressed', String(c === shown));
+    const dot = document.createElement('i');
+    dot.style.background = c === 'red' ? '#d3232a' : c === 'yellow' ? '#ffcd00' : '#2b2d31';
+    b.append(dot, COLOR_NAME[c]);
+    b.addEventListener('click', () => showBin(t, c));
+    colors.append(b);
+  }
+  $('bin-size').textContent = `The bin is ${binSize(bin)}. Its card is ${cardSize(t)}. The same card fits this size of bin in any color.`;
+}
 
 function selectTemplate(t: Template) {
   template = t;
@@ -84,6 +115,18 @@ function selectTemplate(t: Template) {
   $('tpl-name').textContent = t.name;
   $('tpl-desc').textContent = t.description;
   $('edit-label').textContent = isCustom(t) ? 'Edit this label' : 'Make my own version';
+  // a paper card has no tape color, no border and no tape to check or trim
+  const paper = !!t.paper;
+  $('edit-label').hidden = paper;
+  document.querySelector<HTMLElement>('.segs')!.style.visibility = paper ? 'hidden' : '';
+  $('border-row').hidden = paper;
+  $<HTMLButtonElement>('open-check').disabled = paper;
+  $('stage-hint').textContent = paper ? 'The card at its real shape. The blank strip around the words is on purpose: the lip of the holder covers the edges.' : STAGE_HINT;
+  $('batch-hint').textContent = paper ? `One card per line: ${t.fields.map((f) => f.label.toLowerCase()).join(', ')}. Put a comma between them, or paste the columns from a sheet.` : 'One unit number per line, or paste from a sheet.';
+  $<HTMLTextAreaElement>('batch').placeholder = paper ? 'PADLOCK, MASTER LOCK, 141DLF, A1\nGROMMET 1/2", GENERAL TOOLS, 1261-2, A2' : '100355\n100455\n100555';
+  $<HTMLTextAreaElement>('batch').value = '';
+  batchArmed = false;
+  showBin(t);
   $('export-label').hidden = !isCustom(t);
   $('delete-label').hidden = !isCustom(t);
   deleteArmed = false;
@@ -100,7 +143,7 @@ function selectTemplate(t: Template) {
     const input = document.createElement('input');
     input.type = 'text';
     input.id = `f-${f.key}`;
-    input.className = 'unit';
+    input.className = t.fields.length > 1 ? '' : 'unit';
     input.placeholder = f.placeholder;
     input.value = values[f.key] ?? '';
     input.autocomplete = 'off';
@@ -169,6 +212,7 @@ function jobsForHub(labels: LabelRequest[]): PrintJob[] | string {
   for (const l of labels) {
     const t = allTemplates().find((x) => x.id === l.template);
     if (!t) return `There is no label called "${l.template}".`;
+    if (t.paper) return `"${t.name}" prints on a regular printer, not the label printer.`;
     jobs.push(renderJob(t, { values: l.values ?? {}, border: l.border ?? t.border, reversed: l.reversed ?? t.inverted }, l.copies ?? 1, settings));
   }
   return jobs;
@@ -177,6 +221,10 @@ function jobsForHub(labels: LabelRequest[]): PrintJob[] | string {
 /** Print the label on screen once for each set of values, on whichever printer is chosen. */
 async function send(list: { vals: Record<string, string>; copies: number }[], what: string) {
   if (busy) return;
+  if (template.paper && !onPaper()) {
+    toast(`${template.name}s print on a regular printer, on cardstock. Click the printer button at the top (it says ${LABELTAC}) and pick the paper printer, then print again.`, 'bad');
+    return;
+  }
   busy = true;
   refresh();
   toast(`Sending ${what}${onPaper() ? ` to ${settings.target}` : ''}…`);
@@ -184,13 +232,14 @@ async function send(list: { vals: Record<string, string>; copies: number }[], wh
     let r;
     if (onPaper()) {
       const border = $<HTMLInputElement>('border').checked;
-      const widthIn = template.portrait ? template.tapeIn : template.lengthIn;
-      const heightIn = template.portrait ? template.lengthIn : template.tapeIn;
+      const { widthIn, heightIn } = labelSize(template);
+      const cut = !!template.paper;
       r = await window.caprock.printPaper(settings.target, list.map((l) => ({
         png: renderLabel(template, { values: l.vals, border, reversed, dpi: 300 }).toDataURL('image/png'),
-        widthIn, heightIn, copies: l.copies, caption: `${template.name}${l.vals.unit ? ` ${l.vals.unit}` : ''}`,
+        widthIn, heightIn, copies: l.copies, cut,
+        caption: cut ? `${template.name} · ${cardSize(template)} · PRINT ON CARDSTOCK · cut on the lines` : `${template.name}${l.vals.unit ? ` ${l.vals.unit}` : ''}`,
       })));
-      toast(r.ok ? `Printed ${what} on ${settings.target}.` : r.message, r.ok ? 'ok' : 'bad');
+      toast(r.ok ? `Printed ${what} on ${settings.target}.${cut ? ' Cut on the lines.' : ''}` : r.message, r.ok ? 'ok' : 'bad');
     } else {
       r = await window.caprock.print(list.map((l) => jobFor(l.vals, l.copies)));
       toast(r.ok ? `Printed ${what}.` : r.message, r.ok ? 'ok' : 'bad');
@@ -206,19 +255,27 @@ async function send(list: { vals: Record<string, string>; copies: number }[], wh
 
 const copies = () => Math.max(1, Math.min(99, Math.round(Number($<HTMLInputElement>('copies').value) || 1)));
 const feet = (labels: number) => {
+  if (template.paper) {
+    const sheets = Math.ceil(labels / sheetLayout(template.paper.widthIn, template.paper.heightIn).perPage);
+    return `${sheets} sheet${sheets === 1 ? '' : 's'} of cardstock`;
+  }
   const inches = labels * template.lengthIn;
   return inches >= 24 ? `${(inches / 12).toFixed(1)} ft of tape` : `${inches}" of tape`;
 };
 
 // ---------- batch ----------
 let batchArmed = false;
-const batchList = () => parseUnitList($<HTMLTextAreaElement>('batch').value);
+/** what the batch box holds: one set of values per label */
+const batchList = (): Record<string, string>[] => {
+  const text = $<HTMLTextAreaElement>('batch').value;
+  return template.paper ? parseCardList(text, template.fields.map((f) => f.key)) : parseUnitList(text).map((unit) => ({ unit }));
+};
 
 function updateBatch() {
   const list = batchList();
   const n = list.length * copies();
   const btn = $<HTMLButtonElement>('print-batch');
-  $('batch-count').textContent = list.length ? `${list.length} number${list.length === 1 ? '' : 's'} · ${feet(n)}` : '';
+  $('batch-count').textContent = list.length ? `${list.length} ${template.paper ? 'card' : 'number'}${list.length === 1 ? '' : 's'} · ${feet(n)}` : '';
   btn.disabled = busy || list.length === 0;
   btn.textContent = batchArmed && list.length ? `Yes, print ${n} label${n === 1 ? '' : 's'}` : list.length ? `Print batch (${n} label${n === 1 ? '' : 's'})` : 'Print batch';
   btn.classList.toggle('confirm', batchArmed && list.length > 0);
@@ -317,6 +374,7 @@ function buildList() {
       name.textContent = t.name;
       const desc = document.createElement('span');
       desc.textContent = t.description;
+      if (t.bin) { b.classList.add('has-pic'); b.innerHTML = binSvg(t.bin, t.bin.colors[0], false); }
       b.append(name, desc);
       b.addEventListener('click', () => { if (!designing()) selectTemplate(t); });
       body.append(b);
@@ -421,9 +479,7 @@ function fillHub(h: HubStatus) {
   ].join('\n');
 }
 
-function fillAdmin(a: AdminStatus) {
-  $('ai-state').textContent = a.hasAiKey ? `(saved, ends in ${a.aiKeyHint})` : '(not set)';
-  $<HTMLInputElement>('ai-key').value = '';
+function fillAdmin() {
   $<HTMLInputElement>('pin-new').value = '';
 }
 
@@ -594,7 +650,7 @@ async function start() {
   $('print').addEventListener('click', () => {
     if (!fieldsFilled()) return;
     const n = copies();
-    void send([{ vals: { ...values }, copies: n }], `${template.fields.length ? values.unit : template.name}${n > 1 ? ` × ${n}` : ''}`);
+    void send([{ vals: { ...values }, copies: n }], `${template.fields.length ? values[template.fields[0].key] : template.name}${n > 1 ? ` × ${n}` : ''}`);
   });
 
   $('batch').addEventListener('input', () => { batchArmed = false; updateBatch(); });
@@ -602,12 +658,14 @@ async function start() {
   $('csv-file').addEventListener('change', async (e) => {
     const f = (e.target as HTMLInputElement).files?.[0];
     if (!f) return;
-    const found = parseUnitList(await f.text());
-    $<HTMLTextAreaElement>('batch').value = found.join('\n');
+    const text = await f.text();
+    $<HTMLTextAreaElement>('batch').value = template.paper ? text.trim() : parseUnitList(text).join('\n');
     (e.target as HTMLInputElement).value = '';
     batchArmed = false;
     updateBatch();
-    toast(found.length ? `Loaded ${found.length} unit numbers from ${f.name}.` : `No unit numbers found in ${f.name}.`, found.length ? 'ok' : 'bad');
+    const found = batchList().length;
+    const kind = template.paper ? 'cards' : 'unit numbers';
+    toast(found ? `Loaded ${found} ${kind} from ${f.name}.` : `No ${kind} found in ${f.name}.`, found ? 'ok' : 'bad');
   });
   $('print-batch').addEventListener('click', () => {
     const units = batchList();
@@ -615,7 +673,7 @@ async function start() {
     if (!batchArmed) { batchArmed = true; updateBatch(); return; }
     batchArmed = false;
     const n = copies();
-    void send(units.map((u) => ({ vals: { ...values, unit: u }, copies: n })), `${units.length * n} labels`);
+    void send(units.map((u) => ({ vals: { ...values, ...u }, copies: n })), `${units.length * n} ${template.paper ? 'cards' : 'labels'}`);
   });
 
   const dlg = $<HTMLDialogElement>('settings');
@@ -684,7 +742,7 @@ async function start() {
   const openHub = async () => {
     hubNow = await window.caprock.getHub();
     fillHub(hubNow);
-    fillAdmin(await window.caprock.adminStatus());
+    fillAdmin();
     $('h-msg').textContent = '';
     hub.showModal();
   };
@@ -716,22 +774,10 @@ async function start() {
   $('pin-cancel').addEventListener('click', () => pinDlg.close());
   for (const id of ['pin-input', 'pin-again']) $(id).addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); void submitPin(); } });
   hub.addEventListener('close', () => void window.caprock.adminLock());
-  $('ai-save').addEventListener('click', async () => {
-    const key = $<HTMLInputElement>('ai-key').value.trim();
-    if (!key) { $('h-msg').textContent = 'Paste the Claude key first.'; return; }
-    const r = await window.caprock.setAiKey(key);
-    if (typeof r === 'string') { $('h-msg').textContent = r; return; }
-    fillAdmin(r);
-    $('h-msg').textContent = 'Claude key saved on this computer.';
-  });
-  $('ai-clear').addEventListener('click', async () => {
-    const r = await window.caprock.setAiKey('');
-    if (typeof r !== 'string') { fillAdmin(r); $('h-msg').textContent = 'Claude key removed from this computer.'; }
-  });
   $('pin-change').addEventListener('click', async () => {
     const r = await window.caprock.adminChangePin($<HTMLInputElement>('pin-new').value.trim());
     $('h-msg').textContent = typeof r === 'string' ? r : 'Admin PIN changed.';
-    if (typeof r !== 'string') fillAdmin(r);
+    if (typeof r !== 'string') fillAdmin();
   });
   $('h-cancel').addEventListener('click', () => hub.close());
 
@@ -871,6 +917,10 @@ async function selftest() {
     values.unit = '100355';
     const inp = $('fields').querySelector('input') as HTMLInputElement | null;
     if (inp) inp.value = '100355';
+    if (t.paper) {
+      Object.assign(values, { what: 'PADLOCK', make: 'MASTER LOCK', part: '141DLF', bin: 'A1' });
+      $('fields').querySelectorAll('input').forEach((i, n) => { i.value = values[t.fields[n].key]; });
+    }
     refresh();
     await wait(150);
     await st.shot(`screen-${t.id}.png`);
@@ -883,7 +933,7 @@ async function selftest() {
   selectTemplate(TEMPLATES[0]);
   $<HTMLTextAreaElement>('batch').value = 'Unit\n100120\n100220\n\n100320';
   updateBatch();
-  const units = batchList();
+  const units = batchList().map((u) => u.unit);
   await window.caprock.print(units.map((u) => jobFor({ unit: u }, 2)));
   await st.save('batch.json', JSON.stringify({ units, count: $('batch-count').textContent, button: $('print-batch').textContent }));
   await st.shot('screen-batch.png');
@@ -951,12 +1001,11 @@ async function selftest() {
   await wait(500);
   await st.shot('screen-hub.png');
   const open = await window.caprock.getHub();
-  const badKey = await window.caprock.setAiKey('nope');
   $<HTMLDialogElement>('hub').close();
   await wait(100);
   const wrong = await window.caprock.adminUnlock('1111');
   const afterLock = await window.caprock.getHub();
-  await st.save('admin.json', JSON.stringify({ lockedKey: locked.settings.key, openKeyLen: open.settings.key.length, badKey, wrong, afterLockKey: afterLock.settings.key, status: await window.caprock.adminStatus() }, null, 2));
+  await st.save('admin.json', JSON.stringify({ lockedKey: locked.settings.key, openKeyLen: open.settings.key.length, wrong, afterLockKey: afterLock.settings.key, status: await window.caprock.adminStatus() }, null, 2));
 
   // photo check without a key, help, trim, rolled-up groups
   selectTemplate(TEMPLATES[0]);
@@ -988,8 +1037,26 @@ async function selftest() {
   await wait(1200);
   await st.shot('screen-paper.png');
   await st.save('paper.json', JSON.stringify({ toast: $('toast').textContent, status: $('status').textContent, printers: await window.caprock.listPrinters() }));
+  // bin cards: refused on the label printer, laid out several to a sheet on a paper printer
+  const binT = TEMPLATES.find((t) => t.id === 'bin-small')!;
+  selectTemplate(binT);
+  $<HTMLTextAreaElement>('batch').value = 'What it is, Who makes it, Part number, Bin\nPadlock, Master Lock, 141DLF, A1\nGrommet kit 1/2", General Tools, 1261-2, A2\nZip ties 11", , , B1\nWire nuts, Ideal, 30-451, B2\nCamera mount bolt, , M8x25, C1\nFuse 15A, Bussmann, ATC-15, C2\nHeat shrink assorted, , , D1';
+  updateBatch();
+  const cards = batchList();
+  const cardCount = $('batch-count').textContent;
+  $('print-batch').click();
+  $('print-batch').click();
+  await wait(1500);
+  await st.shot('screen-bin-batch.png');
+  const sentCards = $('toast').textContent;
   settings = await window.caprock.saveSettings({ ...settings, target: '' });
   await checkPrinter();
+  Object.assign(values, { what: 'PADLOCK' });
+  refresh();
+  $('print').click();
+  await wait(300);
+  await st.save('bins.json', JSON.stringify({ cards, cardCount, sentCards, refused: $('toast').textContent, hub: jobsForHub([{ template: 'bin-small', values: { what: 'X' } }]) }, null, 2));
+  selectTemplate(TEMPLATES[0]);
   (document.querySelectorAll('.group-title')[1] as HTMLElement).click();
   (document.querySelectorAll('.group-title')[2] as HTMLElement).click();
   await wait(150);

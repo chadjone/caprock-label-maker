@@ -149,6 +149,13 @@
     </aside>
 
     <aside class="panel" id="print-panel">
+      <div class="card bin-card" id="bin-card" hidden>
+        <h2 id="bin-title"></h2>
+        <div id="bin-pic" class="bin-pic"></div>
+        <div class="row wrap" id="bin-colors"></div>
+        <p id="bin-size"></p>
+        <p class="cardstock"><strong>Print on cardstock, not regular paper.</strong> Load cardstock in the printer, print, cut on the lines and slide the card into the holder on the front of the bin.</p>
+      </div>
       <div class="card">
         <h2 id="print-title">Print one</h2>
         <div id="fields"></div>
@@ -166,7 +173,7 @@
 
       <div class="card" id="batch-card">
         <h2>Print a batch</h2>
-        <p class="hint">One unit number per line, or paste from a sheet.</p>
+        <p class="hint" id="batch-hint">One unit number per line, or paste from a sheet.</p>
         <textarea id="batch" rows="6" placeholder="100355&#10;100455&#10;100555"></textarea>
         <div class="row">
           <button id="import-csv" class="btn ghost">Import CSV…</button>
@@ -244,12 +251,7 @@
         <pre id="h-sample" class="sample"></pre>
         <button type="button" id="h-copy-sample" class="btn ghost small">Copy this</button>
       </details>
-      <h2>Claude</h2>
-      <p class="hint">Claude checks photos of printed labels and answers questions in the help box. It needs a key from platform.claude.com. The key stays on this computer.</p>
       <div class="grid">
-        <label class="wide">Claude key <span id="ai-state" class="hint"></span>
-          <span class="row"><input id="ai-key" type="password" placeholder="sk-ant-…" autocomplete="off" /><button type="button" id="ai-save" class="btn ghost">Save key</button><button type="button" id="ai-clear" class="btn ghost">Remove</button></span>
-        </label>
         <label class="wide">Change the admin PIN
           <span class="row"><input id="pin-new" type="password" inputmode="numeric" placeholder="New PIN, 4 to 12 digits" autocomplete="off" /><button type="button" id="pin-change" class="btn ghost">Change PIN</button></span>
         </label>
