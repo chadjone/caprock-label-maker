@@ -78,10 +78,11 @@ gets a label designer that looks for a printer on their own network.
      limit set in the Anthropic console.
   3. It loads no Cavvy sign-in or customer data, stores no photo, logs nothing
      typed, and takes no model or answer length from the caller.
-  4. **Not built: a shared team code.** The header the app sends is a plain
-     name, not a secret, so a stranger with the public app can use the door up
-     to the limits above. A code typed once into each computer by an admin would
-     close that. It is Chad's decision (asked 2026-12-10).
+  4. **No team code, by Chad's decision (2026-12-10: "Not now, keep it
+     no-setup").** The header the app sends is a plain name, not a secret, so a
+     stranger with the public app could use the door up to the limits above and
+     no further. If misuse ever shows on Cavvy's Admin > AI page, the next step
+     is a code typed once into each computer by an admin.
 
 ## Rules for anyone changing the app
 
