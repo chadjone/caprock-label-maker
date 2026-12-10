@@ -1,7 +1,7 @@
 {
   "name": "caprock-label-maker",
   "productName": "Caprock Label Maker",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Label designer and printer for the Caprock Rentals LabelTac Pro X",
   "author": "Caprock Rentals",
   "private": true,
@@ -81,13 +81,12 @@
   },
   "devDependencies": {
     "@fontsource/montserrat": "^5.0.0",
+    "@fontsource/roboto-condensed": "^5.3.1",
     "@types/node": "^26.6.11",
     "electron": "^33.0.0",
     "electron-builder": "^25.0.0",
     "esbuild": "^0.24.0",
-    "typescript": "^5.6.0",
-    "@anthropic-ai/sdk": "^1.19.0",
-    "@fontsource/roboto-condensed": "^5.3.1"
+    "typescript": "^5.6.0"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
