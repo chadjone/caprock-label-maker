@@ -11,7 +11,7 @@ printer as TSPL over TCP (default `192.168.1.184:9100`).
 - **Safety and information labels** built in: three warnings, solar panels face south, camera location 1 to 4.
 - White or yellow tape, black lettering or reversed (tape-colored lettering on black), optional border.
 - **Designer**: make your own label ("+ New label") or start from a built-in one ("Make my own version"). Designs are saved on that computer under *My labels* and can be saved to a file and opened on another computer.
-- **Hub connection**: lets the Caprock Hub website print through the app (see below).
+- **Cavvy connection**: lets Cavvy (the Caprock Hub website) print through the app (see below).
 - **Automatic updates** from this repository's releases.
 
 ## Adding a built-in label for everyone
@@ -27,9 +27,9 @@ app and copy its `template` into that list (give it a plain id and a group).
 digits of the unit number), which labels print and how many. Today each kind only
 gets its unit number label. Add lines there as the sets are decided.
 
-## Hub connection (print from the Caprock Hub)
+## Cavvy connection (print from Cavvy, the Caprock Hub)
 
-Turn it on in the app under **Hub connection**. The app then listens on
+Turn it on in the app under **Cavvy connection**. The app then listens on
 `http://127.0.0.1:47801` on that computer only. Requests need the key shown in the
 app, and web pages can only call it from the allowed websites
 (`https://hub.caprock-rentals.com` by default). The Label Maker must be open.
@@ -66,7 +66,7 @@ The answer is JSON: `{ ok, message, printed, labels }`. `200` printed, `400` bad
 request, `401` wrong key, `403` website not allowed, `502` printer did not answer.
 
 Browser note: Chrome, Edge and Firefox let an `https` page call `http://127.0.0.1`.
-Safari may block it; use Chrome or Edge for printing from the Hub.
+Safari may block it; use Chrome or Edge for printing from Cavvy.
 
 ## Working on the app
 

@@ -78,7 +78,7 @@ async function printFromHub(labels: LabelRequest[], source: string): Promise<Pri
   });
   if (typeof rendered === 'string') return { ok: false, message: rendered };
   const r = await printJobs(rendered);
-  win.webContents.send('hub:printed', { ok: r.ok, message: r.ok ? `Printed from the Hub: ${source}.` : `Hub print failed: ${r.message}` });
+  win.webContents.send('hub:printed', { ok: r.ok, message: r.ok ? `Printed from Cavvy: ${source}.` : `Cavvy print failed: ${r.message}` });
   return r;
 }
 

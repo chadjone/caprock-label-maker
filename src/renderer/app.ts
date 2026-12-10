@@ -450,11 +450,11 @@ async function start() {
   $('h-copy-sample').addEventListener('click', async () => { await window.caprock.copy($('h-sample').textContent ?? ''); $('h-msg').textContent = 'Copied.'; });
   let keyArmed = false;
   $('h-newkey').addEventListener('click', async () => {
-    if (hubNow.settings.key && !keyArmed) { keyArmed = true; $('h-msg').textContent = 'A new key stops the old one working in the Hub. Click New key again to go ahead.'; return; }
+    if (hubNow.settings.key && !keyArmed) { keyArmed = true; $('h-msg').textContent = 'A new key stops the old one working in Cavvy. Click New key again to go ahead.'; return; }
     keyArmed = false;
     hubNow = await window.caprock.newHubKey();
     fillHub(hubNow);
-    $('h-msg').textContent = 'New key made. Paste it into the Hub.';
+    $('h-msg').textContent = 'New key made. Paste it into Cavvy.';
   });
   window.caprock.onHubRender((id, labels) => {
     let out: PrintJob[] | string;

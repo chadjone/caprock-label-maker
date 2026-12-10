@@ -11,7 +11,7 @@
     <div class="brand"><span class="logo-chip"><img src="logo-header.png" alt="Caprock Rentals" /></span><span>Label Maker</span></div>
     <div class="bar-right">
       <button id="status" class="pill" title="Click to check the printer">Printer: not checked</button>
-      <button id="open-hub" class="btn ghost">Hub connection</button>
+      <button id="open-hub" class="btn ghost">Cavvy connection</button>
       <button id="open-settings" class="btn ghost">Printer settings</button>
     </div>
   </header>
@@ -185,20 +185,20 @@
   </dialog>
   <dialog id="hub">
     <form method="dialog" class="settings">
-      <h2>Hub connection</h2>
-      <p class="hint">Lets the Caprock Hub website print labels through this app on this computer. The Label Maker has to be open for it to work. Nothing outside this computer can reach it.</p>
-      <label class="check"><input type="checkbox" id="h-enabled" /> Let the Hub print through this app</label>
+      <h2>Cavvy connection</h2>
+      <p class="hint">Lets Cavvy print labels through this app on this computer. The Label Maker has to be open for it to work. Nothing outside this computer can reach it.</p>
+      <label class="check"><input type="checkbox" id="h-enabled" /> Let Cavvy print through this app</label>
       <p id="h-state" class="hint" role="status"></p>
       <div class="grid">
-        <label class="wide">Key (paste this into the Hub)
+        <label class="wide">Key (paste this into Cavvy)
           <span class="row"><input id="h-key" type="text" readonly /><button type="button" id="h-copy" class="btn ghost">Copy</button><button type="button" id="h-newkey" class="btn ghost">New key</button></span>
         </label>
-        <label>Address the Hub calls <input id="h-url" type="text" readonly /></label>
+        <label>Address Cavvy calls <input id="h-url" type="text" readonly /></label>
         <label>Port <input id="h-port" type="number" min="1024" max="65535" /></label>
         <label class="wide">Websites allowed to print (one per line) <textarea id="h-origins" rows="2"></textarea></label>
       </div>
       <details>
-        <summary>For whoever builds the Hub side</summary>
+        <summary>For whoever builds the Cavvy side</summary>
         <pre id="h-sample" class="sample"></pre>
         <button type="button" id="h-copy-sample" class="btn ghost small">Copy this</button>
       </details>

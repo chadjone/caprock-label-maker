@@ -135,7 +135,7 @@ export async function handleHub(req: HubRequest, ctx: HubContext): Promise<HubRe
   // Only answer when asked by this computer's own address (blocks DNS tricks).
   const host = (req.headers.host ?? '').toLowerCase();
   if (host !== `127.0.0.1:${ctx.settings.port}` && host !== `localhost:${ctx.settings.port}`) return fail(403, 'Wrong address.');
-  if (!originOk) return fail(403, 'This website is not allowed to print. Add it in the Label Maker under Hub connection.');
+  if (!originOk) return fail(403, 'This website is not allowed to print. Add it in the Label Maker under Cavvy connection.');
   if (req.method === 'OPTIONS') return { status: 204, headers: cors, json: null };
 
   if (req.path === '/v1/ping' && req.method === 'GET') return reply(200, { ok: true, app: 'Caprock Label Maker', version: ctx.version });
