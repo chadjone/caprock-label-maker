@@ -1,3 +1,4 @@
+import specs from './specs.json';
 import type { TapeColor } from './types';
 
 /** A box in fractions of the label (0-1), measured on the label as you read it. */
@@ -52,7 +53,15 @@ export interface Template {
   elements: Element[];
 }
 
-export const CONTACT_LINE = 'PH: (830) 360-9901  |  SALES@CAPROCK-RENTALS.COM | WWW.CAPROCK-RENTALS.COM';
+/**
+ * The contact line on the unit number labels. The phone, email and website come from Caprock Specs
+ * (src/shared/specs.json - a copy of caprock-specs/data/specs.json; update it with
+ * `node scripts/sync-specs.mjs`, never by hand). Only the layout of the line is set here.
+ */
+export function contactLine(c: { phone: string; email: string; website: string }): string {
+  return `PH: ${c.phone}  |  ${c.email.toUpperCase()} | WWW.${c.website.toUpperCase()}`;
+}
+export const CONTACT_LINE = contactLine(specs.company);
 
 /** tracking on the big number, matched to the Canva artwork */
 const SPACING = 0.045;
