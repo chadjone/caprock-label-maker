@@ -36,7 +36,130 @@ function currentRender(vals: Record<string, string> = values, dpi = settings.dpi
   return renderLabel(template, { values: vals, border: $<HTMLInputElement>('border').checked, reversed, dpi });
 }
 
+// ---------- bin cards: one card, or a full page of them ----------
+let cardMode: 'one' | 'page' = 'one';
+/** the words of every spot on the page, top left first, across then down */
+let slots: Record<string, string>[] = [];
+let slot = 0;
+const pageOn = () => !!template.paper && cardMode === 'page';
+const pageLayout = () => sheetLayout(template.paper!.widthIn, template.paper!.heightIn);
+const fieldVals = () => Object.fromEntries(template.fields.map((f) => [f.key, values[f.key] ?? '']));
+const slotReady = (v: Record<string, string> | undefined) => !!v && template.fields.every((f) => f.optional || (v[f.key] ?? '').trim() !== '');
+const slotEmpty = (v: Record<string, string> | undefined) => !v || template.fields.every((f) => (v[f.key] ?? '').trim() === '');
+const readySlots = () => slots.map((v, i) => ({ v, i })).filter((x) => slotReady(x.v));
+
+/** Build the picture of the sheet: one clickable spot for every card that fits. */
+function buildSheet() {
+  const view = $('sheet-view');
+  const lay = pageLayout();
+  const { widthIn: w, heightIn: h } = template.paper!;
+  view.innerHTML = '';
+  view.dataset.ratio = String(lay.pageW / lay.pageH);
+  for (let i = 0; i < lay.perPage; i++) {
+    const b = document.createElement('button');
+    b.className = 'spot empty';
+    b.style.left = `${((lay.x0 + (i % lay.cols) * (w + lay.gap)) / lay.pageW) * 100}%`;
+    b.style.top = `${((lay.y0 + Math.floor(i / lay.cols) * (h + lay.gap)) / lay.pageH) * 100}%`;
+    b.style.width = `${(w / lay.pageW) * 100}%`;
+    b.style.height = `${(h / lay.pageH) * 100}%`;
+    b.setAttribute('aria-label', `Card ${i + 1} of ${lay.perPage}`);
+    const hint = document.createElement('span');
+    hint.textContent = `Card ${i + 1} · click to fill`;
+    b.append(document.createElement('canvas'), hint);
+    b.addEventListener('click', () => selectSlot(i));
+    view.append(b);
+  }
+  const foot = document.createElement('div');
+  foot.className = 'foot';
+  foot.textContent = 'The 2 inch check line prints here';
+  view.append(foot);
+  for (let i = 0; i < lay.perPage; i++) drawSlot(i);
+}
+
+function drawSlot(i: number) {
+  const b = $('sheet-view').children[i] as HTMLElement | undefined;
+  if (!b) return;
+  const empty = slotEmpty(slots[i]);
+  b.classList.toggle('empty', empty);
+  b.setAttribute('aria-pressed', String(i === slot));
+  if (empty) return;
+  const full = renderLabel(template, { values: slots[i], border: false, reversed: false, dpi: 150 });
+  const c = b.querySelector('canvas')!;
+  c.width = full.width; c.height = full.height;
+  c.getContext('2d')!.drawImage(full, 0, 0);
+}
+
+function fitSheet() {
+  const view = $('sheet-view');
+  const wrap = view.parentElement!;
+  const cs = getComputedStyle(wrap);
+  const availW = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const availH = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const ratio = Number(view.dataset.ratio) || 0.77;
+  if (availW <= 0 || availH <= 0) return;
+  const hgt = Math.min(availH, availW / ratio);
+  view.style.height = `${Math.floor(hgt)}px`;
+  view.style.width = `${Math.floor(hgt * ratio)}px`;
+}
+
+/** Click a card on the page: the boxes on the right now hold that card's words. */
+function selectSlot(i: number) {
+  const was = slot;
+  slot = i;
+  for (const f of template.fields) {
+    values[f.key] = slots[i]?.[f.key] ?? '';
+    const input = document.getElementById(`f-${f.key}`) as HTMLInputElement | null;
+    if (input) input.value = values[f.key];
+  }
+  drawSlot(was);
+  refresh();
+  (document.querySelector('#fields input') as HTMLInputElement | null)?.focus();
+}
+
+/** Show the one-card preview or the page of cards, whichever is chosen for this label. */
+function applyCardMode() {
+  const paper = !!template.paper;
+  const page = pageOn();
+  $('card-mode').hidden = !paper;
+  $('card-mode-hint').hidden = !paper;
+  document.querySelectorAll<HTMLButtonElement>('#card-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === cardMode)));
+  $('tape').hidden = page;
+  $('sheet-view').hidden = !page;
+  $('page-tools').hidden = !page;
+  $('copies-row').hidden = page;
+  $('print').textContent = 'Print';
+  if (!paper) return;
+  const per = pageLayout().perPage;
+  $('card-mode-hint').textContent = page
+    ? `${per} cards fit on one sheet. Click a card on the page, then type its words here. Empty spots print blank.`
+    : 'One card prints in the middle of the sheet. More copies fill the sheet.';
+  $('print-title').textContent = page ? `Card ${slot + 1} of ${per}` : 'Print one';
+  $('stage-hint').textContent = page ? 'This is the sheet as it will print. Cards share their edges, so one cut separates two cards.' : 'The card at its real shape. The blank strip around the words is on purpose: the lip of the holder covers the edges.';
+  if (page) {
+    if (slots.length !== per) {
+      slots = Array.from({ length: per }, (_, i) => slots[i] ?? {});
+      if (slot >= per) slot = 0;
+      // start the page with whatever was already typed
+      if (slots.every(slotEmpty) && !slotEmpty(fieldVals())) slots[slot] = fieldVals();
+    }
+    buildSheet();
+  }
+}
+
 function refresh(quick = false) {
+  if (pageOn()) {
+    slots[slot] = fieldVals();
+    drawSlot(slot);
+    fitSheet();
+    const n = readySlots().length;
+    $('print-title').textContent = `Card ${slot + 1} of ${slots.length}`;
+    $('print').textContent = n ? `Print ${n} card${n === 1 ? '' : 's'}` : 'Print page';
+    $('print').toggleAttribute('disabled', busy || n === 0);
+    $<HTMLButtonElement>('page-fill').disabled = !slotReady(slots[slot]) || !slots.some((v, i) => i !== slot && slotEmpty(v));
+    $<HTMLButtonElement>('page-clear').disabled = slotEmpty(slots[slot]);
+    updateBatch();
+    return;
+  }
   const full = currentRender(values, quick ? 100 : settings.dpi);
   const preview = $<HTMLCanvasElement>('preview');
   const scale = Math.min(1, PREVIEW_MAX_PX / full.width);
@@ -65,6 +188,7 @@ function refresh(quick = false) {
 
 /** Size the preview so the whole label always fits inside its area, whatever its shape. */
 function fitPreview() {
+  if (pageOn()) { fitSheet(); return; }
   const preview = $<HTMLCanvasElement>('preview');
   const wrap = $('tape').parentElement!;
   const cs = getComputedStyle(wrap);
@@ -155,6 +279,10 @@ function selectTemplate(t: Template) {
   }
   $('batch-card').style.display = t.fields.length ? '' : 'none';
   $('print-title').textContent = t.fields.length ? 'Print one' : 'Print';
+  // a different size of card has a different page, so its spots start over
+  slots = [];
+  slot = 0;
+  applyCardMode();
   syncTape();
   refresh();
   (host.querySelector('input') as HTMLInputElement | null)?.focus();
@@ -219,7 +347,7 @@ function jobsForHub(labels: LabelRequest[]): PrintJob[] | string {
 }
 
 /** Print the label on screen once for each set of values, on whichever printer is chosen. */
-async function send(list: { vals: Record<string, string>; copies: number }[], what: string) {
+async function send(list: { vals: Record<string, string>; copies: number; slot?: number; center?: boolean }[], what: string) {
   if (busy) return;
   if (template.paper && !onPaper()) {
     toast(`${template.name}s print on a regular printer, on cardstock. Click the printer button at the top (it says ${LABELTAC}) and pick the paper printer, then print again.`, 'bad');
@@ -236,7 +364,7 @@ async function send(list: { vals: Record<string, string>; copies: number }[], wh
       const cut = !!template.paper;
       r = await window.caprock.printPaper(settings.target, list.map((l) => ({
         png: renderLabel(template, { values: l.vals, border, reversed, dpi: 300 }).toDataURL('image/png'),
-        widthIn, heightIn, copies: l.copies, cut,
+        widthIn, heightIn, copies: l.copies, cut, ...(l.slot === undefined ? {} : { slot: l.slot }), ...(l.center ? { center: true } : {}),
         caption: cut ? `${template.name} · ${cardSize(template)} · PRINT ON CARDSTOCK · cut on the lines` : `${template.name}${l.vals.unit ? ` ${l.vals.unit}` : ''}`,
       })));
       toast(r.ok ? `Printed ${what} on ${settings.target}.${cut ? ' Cut on the lines.' : ''}` : r.message, r.ok ? 'ok' : 'bad');
@@ -647,10 +775,27 @@ async function start() {
     toast(r.message, r.ok ? 'ok' : 'bad');
   });
 
+  document.querySelectorAll<HTMLButtonElement>('#card-mode button').forEach((b) => b.addEventListener('click', () => {
+    cardMode = b.dataset.mode === 'page' ? 'page' : 'one';
+    applyCardMode();
+    refresh();
+  }));
+  $('page-fill').addEventListener('click', () => {
+    const v = fieldVals();
+    slots = slots.map((s) => (slotEmpty(s) ? { ...v } : s));
+    buildSheet();
+    refresh();
+  });
+  $('page-clear').addEventListener('click', () => { slots[slot] = {}; selectSlot(slot); });
   $('print').addEventListener('click', () => {
+    if (pageOn()) {
+      const cards = readySlots();
+      if (cards.length) void send(cards.map((c) => ({ vals: { ...c.v }, copies: 1, slot: c.i })), `${cards.length} card${cards.length === 1 ? '' : 's'} on one sheet`);
+      return;
+    }
     if (!fieldsFilled()) return;
     const n = copies();
-    void send([{ vals: { ...values }, copies: n }], `${template.fields.length ? values[template.fields[0].key] : template.name}${n > 1 ? ` × ${n}` : ''}`);
+    void send([{ vals: { ...values }, copies: n, center: !!template.paper && n === 1 }], `${template.fields.length ? values[template.fields[0].key] : template.name}${n > 1 ? ` × ${n}` : ''}`);
   });
 
   $('batch').addEventListener('input', () => { batchArmed = false; updateBatch(); });
@@ -1049,13 +1194,41 @@ async function selftest() {
   await wait(1500);
   await st.shot('screen-bin-batch.png');
   const sentCards = $('toast').textContent;
+  // a full page: click spots on the sheet, type each card, print them where they sit
+  (document.querySelector('#card-mode button[data-mode="page"]') as HTMLElement).click();
+  const pgType = (key: string, text: string) => { const i = $<HTMLInputElement>(`f-${key}`); i.value = text; i.dispatchEvent(new Event('input')); };
+  const pgSpots = () => [...document.querySelectorAll<HTMLElement>('#sheet-view .spot')];
+  const spotCount = pgSpots().length;
+  pgType('what', 'Padlock'); pgType('make', 'Master Lock'); pgType('part', '141DLF'); pgType('bin', 'A1');
+  pgSpots()[3].click();
+  pgType('what', 'Zip ties 11"'); pgType('bin', 'B1');
+  pgSpots()[9].click();
+  pgType('what', 'Camera mount bolt'); pgType('part', 'M8x25'); pgType('bin', 'C1');
+  pgSpots()[4].click();
+  pgType('what', 'Fuse 15A');
+  $('page-fill').click();
+  pgSpots()[5].click();
+  $('page-clear').click();
+  await wait(200);
+  const pageButton = $('print').textContent;
+  const pageTitle = $('print-title').textContent;
+  await st.shot('screen-bin-page.png');
+  $('page-tools').scrollIntoView({ block: 'center' });
+  await wait(100);
+  await st.shot('screen-bin-page-tools.png');
+  $('print').click();
+  await wait(1500);
+  const sentPage = $('toast').textContent;
+  (document.querySelector('#card-mode button[data-mode="one"]') as HTMLElement).click();
+  await wait(100);
+  await st.shot('screen-bin-one.png');
   settings = await window.caprock.saveSettings({ ...settings, target: '' });
   await checkPrinter();
   Object.assign(values, { what: 'PADLOCK' });
   refresh();
   $('print').click();
   await wait(300);
-  await st.save('bins.json', JSON.stringify({ cards, cardCount, sentCards, refused: $('toast').textContent, hub: jobsForHub([{ template: 'bin-small', values: { what: 'X' } }]) }, null, 2));
+  await st.save('bins.json', JSON.stringify({ cards, cardCount, sentCards, spotCount, pageButton, pageTitle, sentPage, refused: $('toast').textContent, hub: jobsForHub([{ template: 'bin-small', values: { what: 'X' } }]) }, null, 2));
   selectTemplate(TEMPLATES[0]);
   (document.querySelectorAll('.group-title')[1] as HTMLElement).click();
   (document.querySelectorAll('.group-title')[2] as HTMLElement).click();

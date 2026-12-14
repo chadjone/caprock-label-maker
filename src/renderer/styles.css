@@ -191,3 +191,16 @@ dialog h2 + .hint { margin-top: -6px; }
 .tpl.has-pic { display: grid; grid-template-columns: 44px 1fr; column-gap: 10px; align-items: center; }
 .tpl.has-pic svg { grid-row: 1 / span 2; width: 44px; height: 40px; }
 #fields input { text-transform: uppercase; }
+
+/* bin cards, full page: the sheet with every spot, click one to type its words */
+.sheet-view { position: relative; flex: none; background: #fff; border-radius: 3px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+.sheet-view .spot { position: absolute; padding: 0; margin: 0; border: 1px solid #8a8d92; background: #fff; cursor: pointer; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #6b6e73; font: 600 12px/1.2 inherit; border-radius: 0; }
+.sheet-view .spot canvas { display: block; width: 100%; height: 100%; }
+.sheet-view .spot.empty canvas { display: none; }
+.sheet-view .spot:not(.empty) span { display: none; }
+.sheet-view .spot:hover { background: #f3f4f6; }
+.sheet-view .spot[aria-pressed="true"] { outline: 3px solid #d3232a; outline-offset: -3px; z-index: 1; }
+.sheet-view .foot { position: absolute; left: 3%; right: 3%; bottom: 1.5%; padding-top: 3px; color: #6b6e73; font-size: 9px; line-height: 1.1; border-top: 1px dashed #c5c7cb; white-space: nowrap; overflow: hidden; text-align: center; }
+#card-mode { margin-bottom: 8px; }
+#card-mode button { flex: 1; }
+#page-tools .btn { flex: 1 1 100%; }

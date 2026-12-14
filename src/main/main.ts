@@ -162,11 +162,13 @@ async function printPaper(printer: unknown, labels: unknown): Promise<PrintResul
 
 /** Print cut-out cards (bin cards): as many as fit on each letter page, with lines to cut on. */
 function printCards(printer: string, list: PaperLabel[]): Promise<PrintResult> {
+  // cards placed on chosen spots of one page keep their spots; otherwise they fill pages in order
+  const placed = list.every((l) => Number.isInteger(l.slot) && l.slot! >= 0) && new Set(list.map((l) => l.slot)).size === list.length;
   const cards: SheetCard[] = [];
-  for (const l of list) for (let i = 0; i < Math.max(1, Math.min(99, Math.round(l.copies))) && cards.length < 400; i++) cards.push({ png: l.png, widthIn: l.widthIn, heightIn: l.heightIn });
+  for (const l of list) for (let i = 0; i < (placed ? 1 : Math.max(1, Math.min(99, Math.round(l.copies)))) && cards.length < 400; i++) cards.push({ png: l.png, widthIn: l.widthIn, heightIn: l.heightIn, ...(placed ? { slot: l.slot } : {}) });
   const first = cards[0];
   if (first.widthIn > 7.5 || first.heightIn > 7 || cards.some((c) => c.widthIn !== first.widthIn || c.heightIn !== first.heightIn)) return Promise.resolve({ ok: false, message: 'These cards cannot be laid out on one page size.' });
-  const sheet = sheetHtml(cards, String(list[0].caption).slice(0, 120));
+  const sheet = sheetHtml(cards, String(list[0].caption).slice(0, 120), { center: cards.length === 1 && list[0].center === true });
   return sendPage(printer, sheet.html, sheet.layout.landscape, 'cards.html', `${cards.length} card${cards.length === 1 ? '' : 's'} on ${sheet.pages} page${sheet.pages === 1 ? '' : 's'}`);
 }
 

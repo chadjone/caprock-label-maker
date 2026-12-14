@@ -79,6 +79,7 @@
       </div>
       <div class="tape-wrap">
         <div class="tape" id="tape"><canvas id="preview"></canvas><div id="guides"></div><div id="overlay"></div><div id="drop-hint" hidden>Drop the picture here</div></div>
+        <div class="sheet-view" id="sheet-view" hidden></div>
       </div>
       <p class="hint center" id="stage-hint">This preview is the exact image sent to the printer, dot for dot.</p>
     </section>
@@ -158,9 +159,18 @@
       </div>
       <div class="card">
         <h2 id="print-title">Print one</h2>
+        <div class="seg" id="card-mode" role="group" aria-label="One card or a full page" hidden>
+          <button data-mode="one">One card</button>
+          <button data-mode="page">Full page</button>
+        </div>
+        <p class="hint" id="card-mode-hint" hidden></p>
         <div id="fields"></div>
+        <div class="row wrap" id="page-tools" hidden>
+          <button id="page-fill" class="btn ghost">Copy to the empty spots</button>
+          <button id="page-clear" class="btn ghost">Clear this card</button>
+        </div>
         <label class="check" id="border-row"><input type="checkbox" id="border" checked /> Border</label>
-        <div class="row">
+        <div class="row" id="copies-row">
           <label for="copies">Copies</label>
           <div class="stepper">
             <button id="copies-minus" aria-label="Fewer copies">−</button>

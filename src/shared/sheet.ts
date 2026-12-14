@@ -3,10 +3,12 @@
  * each at its real size with a thin line to cut on, and a note at the bottom
  * of every page. Pure, so it can be tested.
  */
-export interface SheetCard { png: string; widthIn: number; heightIn: number }
+export interface SheetCard { png: string; widthIn: number; heightIn: number; /** which spot on the page (0 = top left, across then down). Left out: the cards fill the page in order. */ slot?: number }
 
-const MARGIN = 0.5;
-const GAP = 0.25;
+// Cards sit edge to edge, so one cut separates two cards. A quarter inch is
+// left clear at the page edges, which an office printer can reach.
+const MARGIN = 0.25;
+const GAP = 0;
 const FOOT = 0.5;
 
 export interface SheetLayout { landscape: boolean; pageW: number; pageH: number; cols: number; rows: number; perPage: number; x0: number; y0: number; gap: number }
@@ -27,13 +29,23 @@ export function sheetLayout(widthIn: number, heightIn: number): SheetLayout {
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const PNG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
 
-/** The pages as one HTML document. Every card must be the same size. */
-export function sheetHtml(cards: SheetCard[], note: string): { html: string; pages: number; layout: SheetLayout } {
+/**
+ * The pages as one HTML document. Every card must be the same size.
+ * `center`: a single card alone in the middle of an upright page.
+ * Cards that carry a `slot` go to that spot on one page; the other spots stay blank.
+ */
+export function sheetHtml(cards: SheetCard[], note: string, opts: { center?: boolean } = {}): { html: string; pages: number; layout: SheetLayout } {
   const first = cards[0];
-  const lay = sheetLayout(first.widthIn, first.heightIn);
+  const center = !!opts.center && cards.length === 1;
+  const lay: SheetLayout = center
+    ? { landscape: false, pageW: 8.5, pageH: 11, cols: 1, rows: 1, perPage: 1, x0: (8.5 - first.widthIn) / 2, y0: (11 - first.heightIn) / 2, gap: 0 }
+    : sheetLayout(first.widthIn, first.heightIn);
+  const placed = !center && cards.every((c) => Number.isInteger(c.slot) && c.slot! >= 0 && c.slot! < lay.perPage);
+  const list = placed ? cards : cards.map((c, i) => ({ ...c, slot: i % lay.perPage }));
   const pages: string[] = [];
-  for (let i = 0; i < cards.length; i += lay.perPage) {
-    const imgs = cards.slice(i, i + lay.perPage).filter((c) => PNG.test(c.png)).map((c, n) => {
+  for (let i = 0; i < list.length; i += placed ? list.length : lay.perPage) {
+    const imgs = list.slice(i, placed ? list.length : i + lay.perPage).filter((c) => PNG.test(c.png)).map((c) => {
+      const n = c.slot!;
       const x = lay.x0 + (n % lay.cols) * (first.widthIn + lay.gap);
       const y = lay.y0 + Math.floor(n / lay.cols) * (first.heightIn + lay.gap);
       return `<img src="${c.png}" style="left:${x.toFixed(4)}in;top:${y.toFixed(4)}in;width:${first.widthIn}in;height:${first.heightIn}in" />`;
