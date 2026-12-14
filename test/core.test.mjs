@@ -234,25 +234,44 @@ test('bin cards: Cavvy is not offered them and cannot print them', async () => {
   assert.equal(printed.length, 0);
 });
 
-test('bin cards: six to a letter sheet, inside the margins, at real size', () => {
+test('bin cards: as many as cut cleanly on a letter sheet, inside the margins, at real size', () => {
+  const want = { 'bin-small': 10, 'bin-medium': 8, 'bin-large': 6 };
   for (const t of TEMPLATES.filter((x) => x.paper)) {
     const { widthIn: w, heightIn: h } = t.paper;
     const lay = sheetLayout(w, h);
-    assert.equal(lay.perPage, 6, t.id);
-    assert.ok(lay.x0 >= 0.5 && lay.x0 + lay.cols * w + (lay.cols - 1) * lay.gap <= lay.pageW - 0.5 + 1e-9, t.id);
-    assert.ok(lay.y0 + lay.rows * h + (lay.rows - 1) * lay.gap <= lay.pageH - 1 + 1e-9, `${t.id} leaves room for the note`);
+    assert.equal(lay.perPage, want[t.id], t.id);
+    assert.equal(lay.gap, 0, 'cards share their cut lines');
+    assert.ok(lay.x0 >= 0.25 - 1e-9 && lay.x0 + lay.cols * w <= lay.pageW - 0.25 + 1e-9, t.id);
+    assert.ok(lay.y0 + lay.rows * h <= lay.pageH - 0.75 + 1e-9, `${t.id} leaves room for the note`);
   }
   const png = 'data:image/png;base64,iVBORw0KGgo=';
-  const cards = Array.from({ length: 7 }, () => ({ png, widthIn: 4, heightIn: 1.6875 }));
+  const cards = Array.from({ length: 11 }, () => ({ png, widthIn: 4, heightIn: 1.6875 }));
   const s = sheetHtml(cards, 'Small bin card <b> · PRINT ON CARDSTOCK');
   assert.equal(s.pages, 2);
-  assert.equal(s.html.match(/<img /g).length, 7);
+  assert.equal(s.html.match(/<img /g).length, 11);
   assert.ok(s.html.includes('width:4in;height:1.6875in'));
   assert.ok(s.html.includes('&lt;b&gt;') && !s.html.includes('<b> ·'), 'the note is escaped');
   assert.ok(s.html.includes('PRINT ON CARDSTOCK'));
   // a picture that is not a plain PNG data address never reaches the page
   const bad = sheetHtml([{ png: 'data:image/png;base64,AA" onerror="x', widthIn: 4, heightIn: 2 }], 'n');
   assert.ok(!bad.html.includes('onerror'));
+});
+
+test('bin cards: one card alone sits in the middle; picked spots keep their place', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const one = sheetHtml([{ png, widthIn: 4, heightIn: 1.6875 }], 'n', { center: true });
+  assert.equal(one.pages, 1);
+  assert.equal(one.layout.landscape, false);
+  assert.ok(one.html.includes('left:2.2500in;top:4.6563in'), 'centered on an upright letter page');
+  // spots 0 and 9 of the ten: top left and bottom right, the rest of the page blank
+  const picked = sheetHtml([{ png, widthIn: 4, heightIn: 1.6875, slot: 0 }, { png, widthIn: 4, heightIn: 1.6875, slot: 9 }], 'n');
+  assert.equal(picked.pages, 1);
+  assert.equal(picked.html.match(/<img /g).length, 2);
+  assert.ok(picked.html.includes('left:0.2500in;top:0.2500in'));
+  assert.ok(picked.html.includes('left:4.2500in;top:7.0000in'));
+  // a spot that is not on the page is not trusted: the cards just fill in order
+  const off = sheetHtml([{ png, widthIn: 4, heightIn: 1.6875, slot: 99 }], 'n');
+  assert.ok(off.html.includes('left:0.2500in;top:0.2500in'));
 });
 
 test('bin cards: a batch is one card per line, commas or pasted columns', () => {
