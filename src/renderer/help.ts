@@ -18,6 +18,11 @@ export const HELP: HelpTopic[] = [
     body: '1. Open the Miscellaneous group on the left.\n2. Click the label: Short Extension Cords or 100\' Extension Cords, new or rental.\n3. Put 4" white tape in the printer and click PRINT. The label is 4" x 12".',
   },
   {
+    title: 'Print a row letter for a rack (Rack labels)',
+    words: 'rack racks row rows letter letters a b c aa bb square 2x2 4x4 location shelf shelving husky aisle bin location',
+    body: 'Rack labels are squares with one big letter, to mark each rack or row (A, B, C, then AA, BB and so on). They print on the label printer.\n1. Open the Rack labels group on the left.\n2. Click Rack row letter, 2" for a 2" x 2" square on 2" tape, or Rack row letter, 4" for a 4" x 4" square on 4" tape.\n3. Type the letter, for example A or AA.\n4. Make sure the matching tape is in the printer and click PRINT.\nTo print many letters at once, use Print a batch and type one letter per line.',
+  },
+  {
     title: 'Print a card for a storage bin (Bin labels)',
     words: 'bin bins card cards cardstock full page sheet single one whole paper insert holder window storage box crate small medium large red yellow black inventory part number location stock shelf cut',
     body: 'Bin cards are paper cards that slide into the holder on the front of a storage bin. They print on a regular printer, not the label printer.\n1. Open the Bin labels group on the left and click the size that matches your bin: Small, Medium or Large. The picture on the right shows the bin, its measurements and the colors it comes in. The same card fits that size of bin in any color.\n2. Type what it is. Who makes it, the part or model number and the bin location (like A1) are optional.\n3. Load CARDSTOCK in the paper printer. Do not use regular paper: it is too thin and falls out of the holder.\n4. Click the printer button at the top and pick the paper printer, for example the HP.\n5. Choose One card or Full page, above the boxes you type in.\n   One card: click PRINT and a single card prints in the middle of the sheet.\n   Full page: the middle of the window shows the whole sheet with every card that fits (10 small, 8 medium or 6 large). Click a card on the sheet, then type its words. Click the next card and type that one. Copy to the empty spots puts the card you are on into every spot that is still empty. Clear this card empties one spot. Empty spots print blank. Click the red Print button. It says how many cards will print.\n6. Cut on the lines and slide the card into the holder. The cards share their edges, so one cut separates two cards.\nTo make many cards from a list, use Print a batch: one card per line, with a comma between what it is, who makes it, the part number and the bin location. Or paste those four columns from a sheet.\nThe bottom of every sheet has a line that must measure exactly 2 inches. If it does not, the printer is shrinking the page: set it to 100% or actual size, not fit to page.\nWhen you are done, click the printer button again and pick LabelTac Pro X to go back to label tape.',
@@ -85,7 +90,7 @@ export const HELP: HelpTopic[] = [
   {
     title: 'Hide or show groups of labels',
     words: 'group collapse roll up hide show list long fold',
-    body: 'Click a group name in the list on the left (Unit numbers, Safety, Information, Miscellaneous, Bin labels, My labels) to roll it up or open it again. The app remembers which groups you closed.',
+    body: 'Click a group name in the list on the left (Unit numbers, Safety, Information, Miscellaneous, Rack labels, Bin labels, My labels) to roll it up or open it again. The app remembers which groups you closed.',
   },
   {
     title: 'Updates',

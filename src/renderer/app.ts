@@ -246,8 +246,8 @@ function selectTemplate(t: Template) {
   $('border-row').hidden = paper;
   $<HTMLButtonElement>('open-check').disabled = paper;
   $('stage-hint').textContent = paper ? 'The card at its real shape. The blank strip around the words is on purpose: the lip of the holder covers the edges.' : STAGE_HINT;
-  $('batch-hint').textContent = paper ? `One card per line: ${t.fields.map((f) => f.label.toLowerCase()).join(', ')}. Put a comma between them, or paste the columns from a sheet.` : 'One unit number per line, or paste from a sheet.';
-  $<HTMLTextAreaElement>('batch').placeholder = paper ? 'PADLOCK, MASTER LOCK, 141DLF, A1\nGROMMET 1/2", GENERAL TOOLS, 1261-2, A2' : '100355\n100455\n100555';
+  $('batch-hint').textContent = paper ? `One card per line: ${t.fields.map((f) => f.label.toLowerCase()).join(', ')}. Put a comma between them, or paste the columns from a sheet.` : `One ${(t.fields[0]?.label ?? 'unit number').toLowerCase()} per line, or paste from a sheet.`;
+  $<HTMLTextAreaElement>('batch').placeholder = paper ? 'PADLOCK, MASTER LOCK, 141DLF, A1\nGROMMET 1/2", GENERAL TOOLS, 1261-2, A2' : t.fields[0] && t.fields[0].key !== 'unit' ? 'A\nB\nC' : '100355\n100455\n100555';
   $<HTMLTextAreaElement>('batch').value = '';
   batchArmed = false;
   showBin(t);
@@ -365,7 +365,7 @@ async function send(list: { vals: Record<string, string>; copies: number; slot?:
       r = await window.caprock.printPaper(settings.target, list.map((l) => ({
         png: renderLabel(template, { values: l.vals, border, reversed, dpi: 300 }).toDataURL('image/png'),
         widthIn, heightIn, copies: l.copies, cut, ...(l.slot === undefined ? {} : { slot: l.slot }), ...(l.center ? { center: true } : {}),
-        caption: cut ? `${template.name} · ${cardSize(template)} · PRINT ON CARDSTOCK · cut on the lines` : `${template.name}${l.vals.unit ? ` ${l.vals.unit}` : ''}`,
+        caption: cut ? `${template.name} · ${cardSize(template)} · PRINT ON CARDSTOCK · cut on the lines` : `${template.name}${l.vals[template.fields[0]?.key ?? 'unit'] ? ` ${l.vals[template.fields[0]?.key ?? 'unit']}` : ''}`,
       })));
       toast(r.ok ? `Printed ${what} on ${settings.target}.${cut ? ' Cut on the lines.' : ''}` : r.message, r.ok ? 'ok' : 'bad');
     } else {
@@ -396,14 +396,14 @@ let batchArmed = false;
 /** what the batch box holds: one set of values per label */
 const batchList = (): Record<string, string>[] => {
   const text = $<HTMLTextAreaElement>('batch').value;
-  return template.paper ? parseCardList(text, template.fields.map((f) => f.key)) : parseUnitList(text).map((unit) => ({ unit }));
+  return template.paper ? parseCardList(text, template.fields.map((f) => f.key)) : parseUnitList(text).map((v) => ({ [template.fields[0]?.key ?? 'unit']: v.toUpperCase() }));
 };
 
 function updateBatch() {
   const list = batchList();
   const n = list.length * copies();
   const btn = $<HTMLButtonElement>('print-batch');
-  $('batch-count').textContent = list.length ? `${list.length} ${template.paper ? 'card' : 'number'}${list.length === 1 ? '' : 's'} · ${feet(n)}` : '';
+  $('batch-count').textContent = list.length ? `${list.length} ${template.paper ? 'card' : template.fields[0]?.key === 'unit' ? 'number' : 'label'}${list.length === 1 ? '' : 's'} · ${feet(n)}` : '';
   btn.disabled = busy || list.length === 0;
   btn.textContent = batchArmed && list.length ? `Yes, print ${n} label${n === 1 ? '' : 's'}` : list.length ? `Print batch (${n} label${n === 1 ? '' : 's'})` : 'Print batch';
   btn.classList.toggle('confirm', batchArmed && list.length > 0);
@@ -629,7 +629,7 @@ function expectedFor(): { margins: Margins; widthIn: number; heightIn: number; d
     reversed
       ? `It is printed as a solid black background with ${tape} lettering, and the black is meant to reach every edge. Measure any unprinted ${tape} strip between each edge and where the black starts (0 when the black reaches the edge).`
       : `Black printing on ${tape} tape.${border ? ' It has a thin border line all the way around, about 1/8 inch in from each edge.' : ''}`,
-    template.fields.length ? 'It shows a large unit number, a line of contact details and the Caprock Rentals logo.' : '',
+    template.group === 'Rack labels' ? 'It shows one large letter (or two) in the middle and nothing else.' : template.fields.length ? 'It shows a large unit number, a line of contact details and the Caprock Rentals logo.' : '',
   ].filter(Boolean).join(' ');
   return { margins: m, widthIn, heightIn, description };
 }
@@ -1062,6 +1062,7 @@ async function selftest() {
     values.unit = '100355';
     const inp = $('fields').querySelector('input') as HTMLInputElement | null;
     if (inp) inp.value = '100355';
+    if (t.group === 'Rack labels') { values.row = t.tapeIn === 2 ? 'A' : 'AA'; if (inp) inp.value = values.row; }
     if (t.paper) {
       Object.assign(values, { what: 'PADLOCK', make: 'MASTER LOCK', part: '141DLF', bin: 'A1' });
       $('fields').querySelectorAll('input').forEach((i, n) => { i.value = values[t.fields[n].key]; });
@@ -1183,6 +1184,11 @@ async function selftest() {
   await st.shot('screen-paper.png');
   await st.save('paper.json', JSON.stringify({ toast: $('toast').textContent, status: $('status').textContent, printers: await window.caprock.listPrinters() }));
   // bin cards: refused on the label printer, laid out several to a sheet on a paper printer
+  // rack row letters: a batch of letters, one per line
+  selectTemplate(TEMPLATES.find((t) => t.id === 'rack-row-4')!);
+  $<HTMLTextAreaElement>('batch').value = 'a\nB\nC\naa';
+  updateBatch();
+  await st.save('rack.json', JSON.stringify({ rows: batchList(), hint: $('batch-hint').textContent, button: $('print-batch').textContent }));
   const binT = TEMPLATES.find((t) => t.id === 'bin-small')!;
   selectTemplate(binT);
   $<HTMLTextAreaElement>('batch').value = 'What it is, Who makes it, Part number, Bin\nPadlock, Master Lock, 141DLF, A1\nGrommet kit 1/2", General Tools, 1261-2, A2\nZip ties 11", , , B1\nWire nuts, Ideal, 30-451, B2\nCamera mount bolt, , M8x25, C1\nFuse 15A, Bussmann, ATC-15, C2\nHeat shrink assorted, , , D1';
