@@ -198,6 +198,19 @@ test('Miscellaneous group has the four extension cord labels on 4" x 12"', () =>
   }
 });
 
+// ---------- rack row letters ----------
+test('Rack labels: a 2" and a 4" square on label tape with one big row letter', () => {
+  const racks = TEMPLATES.filter((t) => t.group === 'Rack labels');
+  assert.deepEqual(racks.map((t) => [t.id, t.tapeIn, t.lengthIn]), [['rack-row-2', 2, 2], ['rack-row-4', 4, 4]]);
+  for (const t of racks) {
+    assert.equal(t.paper, undefined, 'prints on the label printer, not on paper');
+    assert.deepEqual(t.fields.map((f) => [f.key, !!f.optional]), [['row', false]]);
+    assert.deepEqual(t.elements.map((e) => e.type === 'text' && e.text), ['{{row}}'], 'nothing on the label but the letter');
+    const b = t.elements[0].box;
+    assert.ok(Math.abs(b.w - b.h) < 1e-9 && Math.abs(b.x * 2 + b.w - 1) < 1e-9 && Math.abs(b.y * 2 + b.h - 1) < 1e-9, 'the letter sits in the middle of the square');
+  }
+});
+
 // ---------- bin cards (paper cards for the storage bins) ----------
 import { parseCardList } from '../dist/shared/batch.mjs';
 import { sheetHtml, sheetLayout } from '../dist/shared/sheet.mjs';

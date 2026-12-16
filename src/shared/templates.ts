@@ -336,5 +336,21 @@ export const TEMPLATES: Template[] = [
       ],
     };
   }),
+  // Row letters for the shop racks (A, B, C ... AA, BB): a square with one big letter.
+  ...([2, 4] as (2 | 4)[]).map((size): Template => ({
+    id: `rack-row-${size}`,
+    name: `Rack row letter, ${size}"`,
+    group: 'Rack labels',
+    description: `${size}" x ${size}" square · one big letter for a rack or row (A, B, AA)`,
+    tapeIn: size,
+    lengthIn: size,
+    tape: 'white',
+    inverted: false,
+    border: true,
+    fields: [{ key: 'row', label: 'Row letter', placeholder: 'A' }],
+    elements: [
+      { type: 'text', text: '{{row}}', weight: 900, box: { x: 0.14, y: 0.14, w: 0.72, h: 0.72 } },
+    ],
+  })),
   ...BINS.map(binTemplate),
 ];
